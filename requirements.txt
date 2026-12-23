@@ -1,0 +1,15 @@
+# Versions this release was built and tested with (Python 3.13).
+# torch: install the CPU build first, see PRODUCTION_GUIDE.md / Dockerfile.
+torch==2.16.0
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+scikit-learn==1.9.1
+hmmlearn==0.3.3
+ruptures==1.1.10
+fastapi==0.168.4
+uvicorn==0.54.0
+pydantic==2.13.5
+PyYAML==6.0.3
+httpx==0.29.0
+pytest==9.1.1

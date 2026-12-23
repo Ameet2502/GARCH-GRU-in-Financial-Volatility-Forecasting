@@ -1,0 +1,84 @@
+# Production configuration for the Regime-Aware Volatility & VaR Engine.
+# Every number the engine uses lives here or in the trained bundle's manifest;
+# nothing is hard-coded in the service.
+
+model_name: regime_aware_vol_var
+index: SP500
+returns_unit: percent          # r_t = 100 * ln(P_t / P_{t-1})
+
+data:
+  prices_csv: data/SP500_full.csv
+  prices_date_col: date
+  prices_close_col: close
+  history_start: "2013-01-01"
+  macro_dir: data/macro
+  # Point-in-time availability. A value observed on date d is only used from the
+  # first trading day on or after its availability date.
+  #   daily series:   availability = d + lag business days
+  #   monthly series: availability = observation date + release_lag_days
+  #                   (FRED dates CPI on the 1st of the reference month; BLS
+  #                    publishes it around the middle of the following month)
+  macro_series:
+    VIXCLS:   {column: vix,           frequency: daily,   availability_lag_bdays: 0}
+    BAA10Y:   {column: credit_spread, frequency: daily,   availability_lag_bdays: 1}
+    T10Y3M:   {column: term_spread,   frequency: daily,   availability_lag_bdays: 1}
+    DFF:      {column: fed_funds,     frequency: daily,   availability_lag_bdays: 1}
+    CPIAUCSL: {column: cpi,           frequency: monthly, release_lag_days: 45}
+  quality:
+    max_staleness_bdays: {daily: 5, monthly: 70}
+    max_abs_daily_return_pct: 25.0   # larger moves are flagged for manual check
+    max_price_gap_bdays: 5
+
+splits:
+  train: ["2014-01-01", "2024-06-30"]
+  validation: ["2024-07-01", "2024-12-31"]
+  test: ["2025-01-01", "2026-12-31"]   # touched once, for the validation report
+
+model:
+  window: 22
+  horizon: 1
+  realized_vol_days: 5
+  hidden_size: 16
+  num_layers: 2
+  dropout: 0.1
+  lr: 0.02
+  batch_size: 128
+  max_epochs: 40
+  patience: 6
+  lambda_aux: 0.001
+  seeds: [0, 1, 2, 3, 4]
+  hmm_states: 3
+
+risk:
+  var_levels: [0.05, 0.01]        # 95% and 99% one-day VaR
+  es_level: 0.025                 # 97.5% Expected Shortfall (Basel FRTB level)
+  # ES is calibrated to the more conservative of the full training sample and
+  # its most volatile 250 days (FRTB: ES calibrated to a period of stress).
+
+serving:
+  ood_scaled_band: [-0.5, 1.5]    # scaled inputs far outside the training range
+  ood_macro_z: 6.0
+  seed_disagreement_cv: 0.25      # ensemble spread / mean above this is flagged
+
+monitoring:
+  backtest_window: 250            # trading days, as in the Basel framework
+  min_obs_for_tests: 60
+  test_significance: 0.05
+  psi_warn: 0.10                  # kept for reference; PSI is information only
+  psi_review: 0.25                # PSI above this is shown as WARN
+  ood_rate_review: 0.10
+  macro_range_warn: 0.20
+  macro_range_review: 0.50
+  error_window: 60
+  error_ratio_review: 1.5         # champion MSE / challenger MSE
+
+governance:
+  registry_dir: registry
+  logs_dir: logs
+  # Statuses and what the service does with each:
+  #   SHADOW  champion computed and logged, challenger served
+  #   LIMITED the more conservative of champion and challenger served
+  #   ACTIVE  champion served
+  #   REVIEW  challenger served, champion logged, needs validator sign-off
+  #   BLOCKED champion not run, challenger served
+  #   RETIRED kept for audit only

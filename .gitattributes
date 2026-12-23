@@ -1,0 +1,5 @@
+# The model bundle and governance log are verified by SHA-256: keep their bytes
+# exactly as committed (no CRLF conversion on Windows checkouts).
+registry/** -text
+logs/** -text
+data/** -text

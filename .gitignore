@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+logs/predictions.jsonl
+logs/outcomes.jsonl
+logs/data_updates.jsonl
+logs/monitor_latest.json

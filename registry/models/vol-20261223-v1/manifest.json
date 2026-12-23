@@ -1,0 +1,61 @@
+{
+  "bundle_hash": "5f6e0bfe6082771f31829f692c52ee0edda4fb40c64ec29d4d131bcc1c372acd",
+  "code_version": "5004922e2e6a42b2b25859009fde62a4f16bedd3d6a3f35247f811b329d905a8",
+  "config_fingerprint": "1512db136e9dbb2b5bde087cd9e4bbc21b46f44a8b0cbcf7d02ca8df50c52c3c",
+  "created_at": "2026-12-23T15:35:01+00:00",
+  "data": {
+    "files": {
+      "BAA10Y.csv": "31a19f94d46fde37dbc95e8d530fad3c4a7fc9720dafebcfcaa10fb3f22afc51",
+      "CPIAUCSL.csv": "083c19ad54e538065de8e0734434beb0f6f5c4220380f7effaec22e962e0e0c3",
+      "DFF.csv": "27e8c212d7d8bcc0454c274b65755f0da2aec2a23d507f1500019bc888e84a5f",
+      "SP500_full.csv": "4598c65d4444e670b9d04e7c38e36dee7fb59f7151ff3fe79ecc4ad490f8f379",
+      "T10Y3M.csv": "f13ed174307cf9c54b6bfc10e32557b0e146c47267b7feae8defb4ad24b145c0",
+      "VIXCLS.csv": "8ad4a63fdf20ee257ce02a6a18ccc184af21d8ee971a7c76d7a150f3348f5b8b"
+    },
+    "first_date": "2013-01-02",
+    "last_date": "2026-09-08",
+    "n_prices": 3441
+  },
+  "engine_version": "1.0.0",
+  "files": {
+    "champion_seed0.pt": "fc282473b6353ee3a762a678e43699bb53e0f8460532c1090a2568f879541009",
+    "champion_seed1.pt": "d4e5b3583b58a4d2655618a50122d05869be0d8004fbcc3fd470a4fcd7433107",
+    "champion_seed2.pt": "0bdfd9e768b363ff3a8af468a91b0f040f8805226cf44755a78ba42d36006a47",
+    "champion_seed3.pt": "fe8851ab88f70ead9ec113cb25f9640130f29b1036df2af39cb81ba73c1f5646",
+    "champion_seed4.pt": "42189eefe28608c5f3e1530f483940738c4ceba2c36c18496227149b148cf98b",
+    "evaluation.json": "5f73bc9421f6bc8432e38aeba229619ee4a70c9ddf73fb8dbec543a3d1bcd773",
+    "feature_params.json": "d479ed08c82daf634e839fa1d3c792a23f4dd1e0bad6f7e5d2e5c1f65b349ac7",
+    "har_seed0.pt": "42dc544640437fc9f99cd9dabec64ede9cdb851e7015c432e438912b3129d91b",
+    "har_seed1.pt": "aff8bb1dbc9a3cd46f496daa2f2db96b26f4c3c9b3cd2fcc3a2391c029d1f411",
+    "har_seed2.pt": "2ae6524189fe89df30482488279a86d76b336d2833715860a5b6be30f33af8aa",
+    "har_seed3.pt": "a58650415d15213f6b7062471113818778509edfff90ca1d2d664d2c321bf513",
+    "har_seed4.pt": "a2cb5bc101b8935100a60434f21e994c05c6c43d2fa28112688d78ff0b93656a",
+    "model_config.json": "5bd7fd515d1379177628a1971fb0fc7ce6b1cac681202301fd06c6617466ee5c",
+    "tails.json": "ae21a379aec25e737e3477208535017e48b7d902c682f7bf3e74535bb16b5e88"
+  },
+  "headline": {
+    "test_mse": {
+      "champion": 0.05614212347064664,
+      "ewma": 0.2345217144481696,
+      "garch11": 0.10167251035096286,
+      "gjr_garch": 0.09899775743912319,
+      "har_benchmark": 0.050072324136088586
+    },
+    "test_var95_breach_rate": 0.03800475059382423,
+    "test_var99_breach_rate": 0.0166270783847981
+  },
+  "model_id": "vol-20261223-v1",
+  "owner": "Ameet Badhei",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "training_seconds": 193.3,
+  "validation": {
+    "passed": true,
+    "reasons": []
+  }
+}

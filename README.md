@@ -1,3 +1,10 @@
+> **Production release v1.0.0.** This folder now also contains `volengine/`, a
+> production layer (point-in-time data, signed model registry, approval
+> workflow, monitoring, REST API, Docker, 62 tests). Read
+> [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) first, then
+> `reports/VALIDATION_REPORT.md` and `reports/MODEL_CARD.md`. The text below
+> describes the original research replication.
+
 # GARCH-GRU: Implementation of Wei, Yang & Cui (2025)
 
 This is a from-scratch PyTorch implementation of **"Integrated GARCH-GRU in

@@ -1,0 +1,3 @@
+# Linux server, after the US close and once FRED has published (times in UTC).
+# 23:30 UTC Monday-Friday: refresh data, forecast, record outcomes, monitor.
+30 23 * * 1-5  cd /opt/volengine && docker compose run --rm daily >> logs/cron.log 2>&1

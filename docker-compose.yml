@@ -1,0 +1,22 @@
+services:
+  api:
+    build: .
+    image: volengine:1.0.0
+    ports: ["8000:8000"]
+    environment:
+      VOLENGINE_API_KEY: ${VOLENGINE_API_KEY:?set VOLENGINE_API_KEY in .env}
+    volumes:
+      - ./logs:/app/logs        # governance, prediction, outcome and data-update logs
+      - ./data:/app/data        # refreshed daily by `update-data`
+      - ./reports:/app/reports
+    restart: unless-stopped
+
+  # one-shot daily job, run by cron / Task Scheduler:
+  #   docker compose run --rm daily
+  daily:
+    image: volengine:1.0.0
+    profiles: ["jobs"]
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+    entrypoint: ["sh", "-c", "python -m volengine update-data; python -m volengine run-daily"]
