@@ -51,9 +51,9 @@ from src.har_cell import HARGarchGRUModel
 from src.multitask_model import RegimeAwareMultiTaskGARCHGRU, multitask_loss
 from src.var2 import historical_quantile_train, backtest as var_backtest
 
-UPLOADS = "/root/.claude/uploads/3bee48eb-2724-5018-a3f3-c9e899063c37"
+UPLOADS = os.path.join(os.path.dirname(__file__), "data", "macro")
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-RESULTS_DIR = os.path.join(os.path.dirname(__file__), "results_v2")
+RESULTS_DIR = os.environ.get("RESULTS_DIR", os.path.join(os.path.dirname(__file__), "results_v2"))
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 TRAIN_START, TRAIN_END = "2014-01-01", "2024-06-30"
@@ -93,12 +93,12 @@ def minmax_scale_train_only(raw: np.ndarray, train_mask: np.ndarray) -> np.ndarr
 
 def build_macro_frame_full(ds: Dataset) -> pd.DataFrame:
     paths = {
-        "DFF": os.path.join(UPLOADS, "c51b6e80-DFF.csv"),
-        "DGS10": os.path.join(UPLOADS, "6f41a934-DGS10.csv"),
-        "T10Y3M": os.path.join(UPLOADS, "b22160a5-T10Y3M.csv"),
-        "CPIAUCSL": os.path.join(UPLOADS, "3c7c53f6-CPIAUCSL.csv"),
-        "VIXCLS": os.path.join(UPLOADS, "4bcdb62c-VIXCLS.csv"),
-        "BAA10Y": os.path.join(UPLOADS, "daa592ab-BAA10Y.csv"),   # full history, replaces BAMLH0A0HYM2
+        "DFF": os.path.join(UPLOADS, "DFF.csv"),
+        "DGS10": os.path.join(UPLOADS, "DGS10.csv"),
+        "T10Y3M": os.path.join(UPLOADS, "T10Y3M.csv"),
+        "CPIAUCSL": os.path.join(UPLOADS, "CPIAUCSL.csv"),
+        "VIXCLS": os.path.join(UPLOADS, "VIXCLS.csv"),
+        "BAA10Y": os.path.join(UPLOADS, "BAA10Y.csv"),   # full history, replaces BAMLH0A0HYM2
     }
     trading_days = pd.DatetimeIndex(ds.dates)
     train_mask = (trading_days >= TRAIN_START) & (trading_days <= TRAIN_END)
