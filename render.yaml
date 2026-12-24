@@ -1,6 +1,6 @@
-# Render settings. New > Web Service > this repo > Docker, Free plan, needs no
-# secrets: the public page works at once and /v1 stays closed until you add a
-# VOLENGINE_API_KEY under Environment.
+# Render settings. New > Web Service > this repo > Docker, Free plan. The
+# page works without secrets; add FRED_API_KEY for daily data, and
+# VOLENGINE_API_KEY to open the /v1 routes.
 services:
   - type: web
     name: ameet-volatility-var
@@ -9,3 +9,6 @@ services:
     region: singapore
     healthCheckPath: /health
     autoDeployTrigger: checksPass
+    envVars:
+      - key: FRED_API_KEY   # free key; without it the page stays on the data in the repo
+        sync: false

@@ -25,7 +25,7 @@ Start with `reports/VALIDATION_REPORT.md` and `reports/MODEL_CARD.md`.
 | Packaging | `requirements.txt`, `pyproject.toml`, `Dockerfile`, `docker-compose.yml`, GitHub Actions CI | project root |
 | Public page | Forecast, regime, history and backtests from a cached snapshot, refreshed from FRED | `volengine/live.py`, `page.html` |
 | Light runtime | The signed model in NumPy, no PyTorch needed to serve | `volengine/numpy_model.py` |
-| Tests | 75 tests: match with PyTorch, risk statistics, look-ahead (truncation invariance), governance, tampering, serving decisions, API | `tests/` |
+| Tests | 77 tests: match with PyTorch, risk statistics, look-ahead (truncation invariance), governance, tampering, serving decisions, API | `tests/` |
 
 ## 2. Set up on Windows (step by step)
 
@@ -116,14 +116,19 @@ A tampered bundle makes `/v1/forecast` return HTTP 503 instead of a number.
 
 ## 6. Put it online
 
-### Free hosting on Render (no secrets needed)
+### Free hosting on Render
 
 1. Sign in at dashboard.render.com, then **New +**, then **Web Service**.
 2. Choose **Public Git Repository**, paste this repo's address and click **Connect**.
 3. Set: Name `ameet-volatility-var`, Language **Docker**, Branch `main`, Region **Singapore**, Instance type **Free**. Under **Advanced**, set Health Check Path to `/health`.
 4. Click **Deploy Web Service** and wait for **Live** (about 5 minutes).
 
-The address opens the public page: today's VaR, the regime, a year of history and the backtests. The server downloads new FRED data when it starts and every 6 hours after that. If a download fails, the page says which date its data stops at. A free server sleeps after 15 minutes without visitors and takes up to a minute to wake.
+The address opens the public page: today's VaR, the regime, a year of history and the backtests. The page works straight away on the data stored in this repo. To keep it current, add a free FRED key, because FRED does not answer the keyless download from cloud servers:
+
+1. Create an account at fredaccount.stlouisfed.org, open **API Keys** and click **Request API Key**.
+2. In Render, open the service, then **Environment**, then **Add Environment Variable**. Key `FRED_API_KEY`, value your key. Click **Save, rebuild, and deploy**.
+
+New data is then downloaded at start-up and every 6 hours. If a download fails, the page says which date its data stops at. A free server sleeps after 15 minutes without visitors and takes up to a minute to wake.
 
 The `/v1` API stays closed until you add `VOLENGINE_API_KEY` under **Environment**. Anything a free server writes (logs, new data) is lost when it restarts, so use the setup below when the audit log matters.
 
@@ -131,6 +136,7 @@ The `/v1` API stays closed until you add `VOLENGINE_API_KEY` under **Environment
 |---|---|---|
 | `VOLENGINE_API_KEY` | key for the `/v1` routes | not set |
 | `VOLENGINE_REQUIRE_KEY` | `1` = keep `/v1` closed when no key is set | `1` |
+| `FRED_API_KEY` | free key for the official FRED API | not set |
 | `VOLENGINE_LIVE_DATA` | `1` = download new FRED data | `1` |
 | `VOLENGINE_REFRESH_HOURS` | hours between refreshes | 6 |
 

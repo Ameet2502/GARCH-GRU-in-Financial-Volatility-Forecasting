@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "volengine"
-version = "1.1.0"
+version = "1.1.1"
 description = "Regime-Aware Volatility & VaR Engine: production package"
 requires-python = ">=3.11"
 # enough to forecast, monitor and serve; training needs the "train" extra

@@ -1,6 +1,6 @@
-> **Production release v1.1.0.** This folder now also contains `volengine/`, a
+> **Production release v1.1.1.** This folder now also contains `volengine/`, a
 > production layer (point-in-time data, signed model registry, approval
-> workflow, monitoring, public web page, REST API, Docker, 75 tests). Read
+> workflow, monitoring, public web page, REST API, Docker, 77 tests). Read
 > [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) first, then
 > `reports/VALIDATION_REPORT.md` and `reports/MODEL_CARD.md`. The text below
 > describes the original research replication.

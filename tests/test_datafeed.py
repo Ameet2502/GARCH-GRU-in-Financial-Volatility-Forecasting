@@ -43,3 +43,37 @@ def test_refuses_silent_revision(base_cfg, tmp_path):
     assert rep["VIXCLS"]["status"] == "REVISION_DETECTED"
     assert rep["SP500"]["status"] == "FETCH_FAILED"
     assert open(f"{cfg['data']['macro_dir']}/VIXCLS.csv").read() == before
+
+
+def test_official_api_is_used_when_a_key_is_set(monkeypatch):
+    import io
+    import json
+
+    from volengine import datafeed
+
+    seen = []
+
+    def fake_open(url, timeout):
+        seen.append(url)
+        return io.BytesIO(json.dumps({"observations": [
+            {"date": "2026-12-22", "value": "17.5"}, {"date": "2026-12-23", "value": "."},
+            {"date": "2026-12-24", "value": "18.25"}]}).encode())
+
+    monkeypatch.setenv("FRED_API_KEY", " secret-key ")
+    monkeypatch.setattr(datafeed.urllib.request, "urlopen", fake_open)
+    s = datafeed.fetch_fred("VIXCLS")
+    assert s.tolist() == [17.5, 18.25] and s.index[-1] == pd.Timestamp("2026-12-24")
+    assert seen[0].startswith("https://api.stlouisfed.org/") and "api_key=secret-key&" in seen[0]
+
+
+def test_key_never_reaches_the_report_or_the_logs(base_cfg, tmp_path, monkeypatch, caplog):
+    cfg = _cfg_with_copied_data(base_cfg, tmp_path)
+    monkeypatch.setenv("FRED_API_KEY", "secret-key")
+
+    def leaky(sid):
+        raise OSError(f"cannot open https://x/?series_id={sid}&api_key=secret-key")
+
+    rep = update_all(cfg, fetch=leaky)
+    assert {v["status"] for v in rep.values()} == {"FETCH_FAILED"}
+    log_text = (tmp_path / "logs" / "data_updates.jsonl").read_text()
+    assert "secret-key" not in str(rep) + caplog.text + log_text and "***" in caplog.text

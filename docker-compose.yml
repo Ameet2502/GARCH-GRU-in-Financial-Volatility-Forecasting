@@ -1,10 +1,11 @@
 services:
   api:
     build: .
-    image: volengine:1.1.0
+    image: volengine:1.1.1
     ports: ["8000:8000"]
     environment:
       VOLENGINE_API_KEY: ${VOLENGINE_API_KEY:?set VOLENGINE_API_KEY in .env}
+      FRED_API_KEY: ${FRED_API_KEY:-}
     volumes:
       - ./logs:/app/logs        # governance, prediction, outcome and data-update logs
       - ./data:/app/data        # refreshed daily by `update-data`
@@ -14,8 +15,10 @@ services:
   # one-shot daily job, run by cron / Task Scheduler:
   #   docker compose run --rm daily
   daily:
-    image: volengine:1.1.0
+    image: volengine:1.1.1
     profiles: ["jobs"]
+    environment:
+      FRED_API_KEY: ${FRED_API_KEY:-}
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
