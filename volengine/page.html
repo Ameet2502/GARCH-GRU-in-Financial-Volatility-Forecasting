@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S&amp;P 500 volatility and VaR forecast</title>
+<style>
+:root{color-scheme:light;--page:#f6f6f4;--surface:#fff;--ink:#191919;--ink2:#5f5f5f;--line:#e3e3e0;--bar:#b9b9b4;
+ --champ:#257de0;--garch:#f47230;--real:#00b894;--calm:#84b9f3;--neutral:#257de0;--stress:#0f4a96;
+ --good:#006c10;--crit:#dc3c3d;--warnbg:#fff4dc;--warnink:#6b4700}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#a6a6a6;
+ --line:#303030;--bar:#5c5c5c;--champ:#338ced;--garch:#e76624;--real:#00a888;--calm:#9dc8f7;--neutral:#338ced;--stress:#1757ac;
+ --good:#4cc95e;--crit:#eb6263;--warnbg:#332810;--warnink:#f3cf8a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:32px 20px 56px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h2{font-size:19px;margin:0 0 4px}
+p{margin:0 0 10px;max-width:68ch}
+a{color:var(--champ)}
+.sub{color:var(--ink2)}
+.small{font-size:14px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:16px}
+.note{background:var(--warnbg);color:var(--warnink);border-radius:8px;padding:10px 14px;margin-top:14px;font-size:15px}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px}
+label{display:block;font-size:14px;color:var(--ink2);margin-bottom:4px}
+.money{display:flex;align-items:center;gap:6px;max-width:260px}
+input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink)}
+:focus-visible{outline:2px solid var(--champ);outline-offset:2px}
+.hero{font-size:52px;font-weight:650;line-height:1.1;margin:16px 0 6px;overflow-wrap:anywhere}
+.stats{display:grid;gap:0;margin:0}
+.stats div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.stats div:last-child{border:0}
+dt{color:var(--ink2)}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.seg{display:flex;gap:2px;height:8px;margin:14px 0 8px}
+.seg span{min-width:3px;border-radius:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2);margin:8px 0}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend i.box{width:10px;height:10px;border-radius:2px}.legend i.dot{width:10px;height:10px;border-radius:50%}
+.chart{position:relative}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+svg text{fill:var(--ink2);font-size:12px;font-family:inherit;font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;
+ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.14);white-space:nowrap;display:none;z-index:2}
+.tip b{font-variant-numeric:tabular-nums}.tip i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 12px 8px 0;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--ink2);font-size:14px}
+tr:last-child td{border-bottom:0}
+.ok{color:var(--good);font-weight:600}.bad{color:var(--crit);font-weight:600}
+details{margin-top:12px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
+.long{max-height:320px;overflow:auto;margin-top:8px}
+footer{margin-top:22px;color:var(--ink2);font-size:14px}
+@media (max-width:720px){.top{grid-template-columns:1fr}.hero{font-size:40px}main{padding-top:22px}}
+</style>
+</head>
+<body>
+<main>
+<h1>How much could the S&amp;P 500 move tomorrow?</h1>
+<p class="sub" id="asof">Loading the latest forecast…</p>
+<div id="stale"></div>
+<div id="content" hidden>
+<section class="top" aria-label="Risk for the next trading day">
+ <div>
+  <label for="pv">Amount invested in the S&amp;P 500</label>
+  <div class="money"><span aria-hidden="true">$</span><input id="pv" inputmode="numeric" value="1,000,000" autocomplete="off"></div>
+  <div class="hero" id="hero"></div>
+  <p id="herotext"></p>
+  <p class="sub small" id="source"></p>
+ </div>
+ <div>
+  <dl class="stats" id="stats"></dl>
+  <h2 style="margin-top:14px" id="regimetitle"></h2>
+  <div class="seg" id="seg" role="img"></div>
+  <div class="legend" id="seglegend" style="margin:0"></div>
+ </div>
+</section>
+
+<section>
+ <h2 id="t1"></h2>
+ <p class="sub small">Each bar is one day's return. Each line is the loss that model expected to be broken only 1 day in 100.</p>
+ <div class="legend"><span><i class="box" style="background:var(--bar)"></i>Daily return</span>
+  <span><i style="background:var(--champ)"></i>99% VaR, GARCH-GRU</span><span><i style="background:var(--garch)"></i>99% VaR, GARCH(1,1)</span>
+  <span><i class="dot" style="background:var(--crit)"></i>Loss beyond the GARCH-GRU line</span></div>
+ <div class="chart" id="c1"></div>
+</section>
+
+<section>
+ <h2>Forecast volatility against what happened</h2>
+ <p class="sub small">Daily volatility in percent. "Actual" is the 5-day realized volatility, which the GARCH-GRU is trained to predict.</p>
+ <div class="legend"><span><i style="background:var(--champ)"></i>GARCH-GRU</span><span><i style="background:var(--garch)"></i>GARCH(1,1)</span>
+  <span><i style="background:var(--real)"></i>Actual</span></div>
+ <div class="chart" id="c2"></div>
+ <details><summary>See the numbers as a table</summary><div class="long scroll"><table id="hist"></table></div></details>
+</section>
+
+<section>
+ <h2>Backtests over the last 250 trading days</h2>
+ <p class="sub small">A good 95% VaR limit is broken about 5% of the time, no more and not much less. The result uses the Kupiec, Christoffersen and conditional coverage tests at the 5% level.</p>
+ <div class="scroll"><table id="bt"></table></div>
+</section>
+
+<section>
+ <h2>Accuracy on data the models had not seen</h2>
+ <p class="sub small" id="acctext"></p>
+ <div class="scroll"><table id="acc"></table></div>
+</section>
+
+<section>
+ <h2>How it works</h2>
+ <p>A GARCH recursion tracks how shocks fade over one day, one week and one month. A small recurrent network (GRU) corrects it using recent returns and the current market regime. The regime (calm, neutral or stress) comes from a hidden Markov model that reads volatility, the VIX, credit spreads, the yield curve and real interest rates.</p>
+ <p>Economic data is used only from the day it was published. Before every forecast the engine checks that the data is fresh and within the range it was trained on; if a check fails, plain GARCH(1,1) is used instead.</p>
+ <p>The trained model is locked with a hash, and its own author cannot approve it for use. Until an independent validator does, it runs in <b>shadow mode</b>: its forecasts are shown and tested, but the official number is GARCH(1,1).</p>
+ <details><summary id="checksum"></summary><div class="scroll" style="margin-top:8px"><table id="checks"></table></div></details>
+</section>
+</div>
+<footer>
+ <p>Built by Ameet Badhei. <a href="https://github.com/Ameet2502/GARCH-GRU-in-Financial-Volatility-Forecasting">Code, model card and validation report on GitHub</a>. Model design extends Wei, Yang and Cui (2025), arXiv 2504.09380.</p>
+ <p>A student research project, not investment advice. Data: FRED, Federal Reserve Bank of St. Louis.</p>
+ <p id="tech"></p>
+</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg";
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const svg=(tag,a)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);return e};
+const pct=(v,d=2)=>v==null?"–":(v<0?"−":"")+Math.abs(v).toFixed(d)+"%";
+const money=v=>"$"+Math.round(v).toLocaleString("en-US");
+const day=(s,o={day:"numeric",month:"short",year:"numeric"})=>new Date(s+"T00:00:00Z").toLocaleDateString("en-GB",{...o,timeZone:"UTC"});
+function table(node,head,rows){node.replaceChildren();const tr=el("tr");head.forEach(h=>{const t=el("th",h);t.scope="col";tr.append(t)});
+ const th=el("thead");th.append(tr);const tb=el("tbody");rows.forEach(r=>{const t=el("tr");r.forEach(c=>t.append(c instanceof Node?c:el("td",c)));tb.append(t)});node.append(th,tb)}
+
+function chart(box,H,o){ // o: dates, lines[{v,c,name}], bars?, dots?, height, desc
+ const W=Math.max(320,box.clientWidth),h=o.height,m={l:46,r:12,t:10,b:26},n=H.date.length;
+ const all=[0,...o.lines.flatMap(l=>l.v),...(o.bars||[])].filter(v=>v!=null);
+ let lo=Math.min(...all),hi=Math.max(...all);const raw=(hi-lo)/5,p=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(k=>k*p).find(s=>s>=raw);
+ lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+ const x=i=>m.l+(i+.5)*(W-m.l-m.r)/n,y=v=>m.t+(hi-v)*(h-m.t-m.b)/(hi-lo);
+ const s=svg("svg",{viewBox:`0 0 ${W} ${h}`,role:"img","aria-label":o.desc,tabindex:0});
+ for(let v=lo;v<=hi+1e-9;v+=step){s.append(svg("line",{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:"var(--line)","stroke-width":1}));
+  const t=svg("text",{x:m.l-8,y:y(v)+4,"text-anchor":"end"});t.textContent=pct(Math.abs(v)<1e-9?0:v,step<1?1:0);s.append(t)}
+ let last="",lastX=-99;H.date.forEach((d,i)=>{const k=d.slice(0,7);if(k!==last){last=k;if(i>0&&x(i)-lastX>=64&&x(i)<W-m.r-34){lastX=x(i);
+  const t=svg("text",{x:x(i),y:h-6,"text-anchor":"middle"});t.textContent=day(d,d.slice(5,7)==="01"?{year:"numeric"}:{month:"short"});s.append(t)}}});
+ const bw=Math.max(1,(W-m.l-m.r)/n-1);
+ (o.bars||[]).forEach((v,i)=>{if(v!=null)s.append(svg("rect",{x:x(i)-bw/2,width:bw,y:Math.min(y(0),y(v)),height:Math.max(.5,Math.abs(y(v)-y(0))),fill:"var(--bar)"}))});
+ o.lines.forEach(l=>{let d="",pen=false;l.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1);pen=true});
+  s.append(svg("path",{d,fill:"none",stroke:l.c,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}))});
+ (o.dots||[]).forEach(i=>s.append(svg("circle",{cx:x(i),cy:y(o.bars[i]),r:5,fill:"var(--crit)",stroke:"var(--surface)","stroke-width":2})));
+ const cross=svg("line",{y1:m.t,y2:h-m.b,stroke:"var(--ink2)","stroke-width":1,visibility:"hidden"});s.append(cross);
+ const tip=el("div",null,"tip");let cur=n-1;
+ function show(i){cur=Math.max(0,Math.min(n-1,i));cross.setAttribute("x1",x(cur));cross.setAttribute("x2",x(cur));cross.setAttribute("visibility","visible");
+  tip.replaceChildren(el("div",day(H.date[cur])));o.tip(cur).forEach(([name,v,c])=>{const r=el("div");const k=el("i");k.style.background=c;r.append(k,el("b",pct(v)),document.createTextNode(" "+name));tip.append(r)});
+  tip.style.display="block";const f=box.clientWidth/W,px=x(cur)*f;tip.style.top="8px";
+  tip.style.left=Math.max(0,px+tip.offsetWidth+16>box.clientWidth?px-tip.offsetWidth-12:px+12)+"px"}
+ const hide=()=>{tip.style.display="none";cross.setAttribute("visibility","hidden")};
+ s.addEventListener("pointermove",e=>{const r=s.getBoundingClientRect();show(Math.floor(((e.clientX-r.left)*W/r.width-m.l)/((W-m.l-m.r)/n)))});
+ s.addEventListener("pointerleave",hide);s.addEventListener("blur",hide);s.addEventListener("focus",()=>show(n-1));
+ s.addEventListener("keydown",e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();show(cur+k)}});
+ box.replaceChildren(s,tip)}
+
+function render(S){
+ const f=S.forecast,H=S.history,champ=f.served_model!=="garch11_challenger",r=f.risk_pct;
+ $("asof").textContent=`Forecast for the next trading day after ${day(f.asof,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}.`;
+ $("stale").replaceChildren();
+ if(S.data_stale)$("stale").append(el("div",`The stored market data stops at ${day(f.asof)}, so this is the forecast for that date, not for today. The page updates itself when newer data can be downloaded.`,"note"));
+ if(f.fallback_reasons.length)$("stale").append(el("div","A safety check failed, so plain GARCH(1,1) is in use: "+f.fallback_reasons.join("; "),"note"));
+ const upd=()=>{const v=Number($("pv").value.replace(/[^\d.]/g,""))||0;$("hero").textContent=money(-r.var_99/100*v);
+  $("herotext").textContent=`On 99 days out of 100, the loss should be smaller than this. That is the 99% one-day value at risk (VaR).`};
+ $("pv").oninput=upd;$("pv").onblur=()=>{const v=Number($("pv").value.replace(/[^\d.]/g,""))||0;$("pv").value=Math.round(v).toLocaleString("en-US")};upd();
+ $("source").textContent=champ?"Official number from the regime-aware GARCH-GRU.":`Official number from GARCH(1,1). The regime-aware GARCH-GRU, in ${f.status.toLowerCase()} mode, says ${pct(-f.champion.var_99_pct)} instead of ${pct(-r.var_99)}.`;
+ $("stats").replaceChildren(...[["Expected daily volatility",pct(f.sigma_pct)],["Yearly equivalent",pct(f.sigma_pct*Math.sqrt(252),1)],["95% VaR",pct(-r.var_95)],["99% VaR",pct(-r.var_99)],["Average loss on the worst 2.5% of days",pct(-r.es_975)]].map(([k,v])=>{const d=el("div");d.append(el("dt",k),el("dd",v));return d}));
+ const names=["Calm","Neutral","Stress"],cols=["var(--calm)","var(--neutral)","var(--stress)"],top=names.reduce((a,b)=>f.regime[a]>f.regime[b]?a:b);
+ $("regimetitle").textContent=`Market regime: ${top.toLowerCase()}`;
+ $("seg").replaceChildren(...names.map((k,i)=>{const s=el("span");s.style.flex=`${Math.max(f.regime[k],0)} 0 0`;s.style.background=cols[i];return s}));
+ $("seg").setAttribute("aria-label",names.map(k=>`${k} ${(100*f.regime[k]).toFixed(1)}%`).join(", "));
+ $("seglegend").replaceChildren(...names.map((k,i)=>{const s=el("span"),c=el("i",null,"box");c.style.background=cols[i];s.append(c,document.createTextNode(`${k} ${(100*f.regime[k]).toFixed(1)}%`));return s}));
+ const dots=H.return.map((v,i)=>v<H.champion_var_99[i]?i:-1).filter(i=>i>=0),b99=S.backtest.find(b=>b.level==="99%"&&b.model!=="GARCH(1,1)");
+ $("t1").textContent=`The GARCH-GRU's 99% limit was broken on ${b99.breaches} of ${b99.days} days; ${b99.expected} would be expected`;
+ const draw=()=>{
+  chart($("c1"),H,{height:300,bars:H.return,dots,desc:`Daily S&P 500 returns with 99% VaR lines. ${b99.breaches} days fell below the GARCH-GRU line.`,
+   lines:[{v:H.garch_var_99,c:"var(--garch)"},{v:H.champion_var_99,c:"var(--champ)"}],
+   tip:i=>[["Return",H.return[i],"var(--bar)"],["99% VaR, GARCH-GRU",H.champion_var_99[i],"var(--champ)"],["99% VaR, GARCH(1,1)",H.garch_var_99[i],"var(--garch)"]]});
+  chart($("c2"),H,{height:260,desc:"Forecast daily volatility from two models and the realized volatility.",
+   lines:[{v:H.realized_vol,c:"var(--real)"},{v:H.garch_sigma,c:"var(--garch)"},{v:H.champion_sigma,c:"var(--champ)"}],
+   tip:i=>[["GARCH-GRU",H.champion_sigma[i],"var(--champ)"],["GARCH(1,1)",H.garch_sigma[i],"var(--garch)"],["Actual",H.realized_vol[i],"var(--real)"]]})};
+ draw();let w=innerWidth;addEventListener("resize",()=>{if(innerWidth!==w){w=innerWidth;draw()}});
+ table($("hist"),["Date","Return","GARCH-GRU volatility","GARCH volatility","Actual","GARCH-GRU 99% VaR","GARCH 99% VaR"],
+  H.date.map((d,i)=>[day(d),pct(H.return[i]),pct(H.champion_sigma[i]),pct(H.garch_sigma[i]),pct(H.realized_vol[i]),pct(H.champion_var_99[i]),pct(H.garch_var_99[i])]).reverse());
+ table($("bt"),["Model","VaR level","Limit broken on","Expected","Basel zone","Result"],S.backtest.map(b=>[b.model,b.level,`${b.breaches} of ${b.days}`,b.expected.toFixed(1),b.basel_zone?b.basel_zone[0]+b.basel_zone.slice(1).toLowerCase():"–",el("td",b.passed?"✓ Pass":"✗ Fail",b.passed?"ok":"bad")]));
+ const label={har_benchmark:"GARCH-GRU without regimes",champion:"Regime-aware GARCH-GRU",gjr_garch:"GJR-GARCH",garch11:"GARCH(1,1)",ewma:"EWMA (RiskMetrics)"},mse=S.accuracy.test_mse;
+ $("acctext").textContent=`Test period ${S.accuracy.test_period}. Lower error is better. The regime-aware model has about half the error of GARCH(1,1); the simpler version without regimes scored slightly better still, so the regimes add explanation rather than accuracy.`;
+ table($("acc"),["Model","Mean squared error","Compared with GARCH(1,1)"],Object.entries(mse).sort((a,b)=>a[1]-b[1]).map(([k,v])=>[label[k]||k,v.toFixed(4),k==="garch11"?"–":(v<mse.garch11?"−":"+")+Math.abs(100*(v/mse.garch11-1)).toFixed(0)+"%"]));
+ const pass=S.checks.filter(c=>c.status==="PASS").length;$("checksum").textContent=`${pass} of ${S.checks.length} safety checks passed for this forecast`;
+ table($("checks"),["Check","Result","Detail"],S.checks.map(c=>[c.name.replaceAll("_"," "),el("td",c.status==="PASS"?"✓ Pass":"✗ "+c.status[0]+c.status.slice(1).toLowerCase(),c.status==="PASS"?"ok":"bad"),c.detail]));
+ $("tech").textContent=`Model ${f.model_id}, engine ${S.engine_version}, page updated ${new Date(S.generated_at).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"})}.`;
+}
+let tries=0;
+async function load(){
+ try{const r=await fetch("/public/snapshot");if(!r.ok)throw new Error(r.status);const S=await r.json();$("content").hidden=false;render(S)}
+ catch(e){tries++;$("asof").textContent=tries<20?"Preparing the first forecast. This takes up to a minute after the server wakes up…":"The forecast could not be loaded. Please refresh the page in a few minutes.";if(tries<20)setTimeout(load,4000)}}
+load();
+</script>
+</body>
+</html>

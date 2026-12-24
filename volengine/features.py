@@ -11,7 +11,6 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 import pandas as pd
-from scipy.special import logsumexp
 
 from src.garch import fit_garch
 
@@ -68,6 +67,13 @@ def ewma_next(returns: np.ndarray, lam: float, seed_var: float) -> np.ndarray:
 # --------------------------------------------------------------------------
 # HMM stored as parameters, filtered without hmmlearn at serving time
 # --------------------------------------------------------------------------
+def _logsumexp(a: np.ndarray, axis: int | None = None) -> np.ndarray:
+    """scipy's version spends most of a forecast on generality this filter never uses."""
+    top = a.max(axis=axis, keepdims=True)
+    out = np.log(np.exp(a - top).sum(axis=axis, keepdims=True)) + top
+    return out.item() if axis is None else out.squeeze(axis)
+
+
 def hmm_forward_filter(X: np.ndarray, hp: dict) -> np.ndarray:
     """Causal P(state_t | x_1..x_t), columns ordered Calm/Neutral/Stress."""
     Xs = (np.asarray(X, float) - np.asarray(hp["feat_mean"])) / np.asarray(hp["feat_std"])
@@ -85,12 +91,12 @@ def hmm_forward_filter(X: np.ndarray, hp: dict) -> np.ndarray:
         logB[:, k] = -0.5 * (D * np.log(2 * np.pi) + logdet + maha)
     logA = np.log(np.clip(np.asarray(hp["transmat"]), 1e-300, 1.0))
     la = np.log(np.clip(np.asarray(hp["startprob"]), 1e-300, 1.0)) + logB[0]
-    la -= logsumexp(la)
+    la -= _logsumexp(la)
     out = np.empty((T, K))
     out[0] = la
     for t in range(1, T):
-        la = logsumexp(la[:, None] + logA, axis=0) + logB[t]
-        la -= logsumexp(la)
+        la = _logsumexp(la[:, None] + logA, axis=0) + logB[t]
+        la -= _logsumexp(la)
         out[t] = la
     return np.exp(out)[:, np.asarray(hp["order"])]
 

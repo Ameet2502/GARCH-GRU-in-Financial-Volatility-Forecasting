@@ -11,8 +11,6 @@ report.
 from __future__ import annotations
 
 import copy
-import glob
-import hashlib
 import json
 import os
 import random
@@ -28,8 +26,8 @@ from src.har_cell import HARGarchGRUModel
 from src.multitask_model import RegimeAwareMultiTaskGARCHGRU, multitask_loss
 
 from . import __version__
-from .audit import file_sha256
-from .config import PROJECT_ROOT, Config
+from .audit import code_version, file_sha256
+from .config import Config
 from .features import (HAR_INPUTS, MODEL_INPUTS, REGIME_COLS, compute_features,
                        fit_feature_params, windows_at)
 from .pit import build_macro_panel, load_prices
@@ -46,16 +44,6 @@ def set_seed(seed: int) -> torch.Generator:
     g = torch.Generator()
     g.manual_seed(seed)
     return g
-
-
-def code_version() -> str:
-    h = hashlib.sha256()
-    for pattern in ("src/*.py", "volengine/*.py"):
-        for p in sorted(glob.glob(os.path.join(PROJECT_ROOT, pattern))):
-            h.update(os.path.basename(p).encode())
-            with open(p, "rb") as fh:
-                h.update(fh.read())
-    return h.hexdigest()
 
 
 # ------------------------------------------------------------------ datasets

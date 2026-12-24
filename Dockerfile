@@ -1,12 +1,17 @@
-# Regime-Aware Volatility & VaR Engine: API image
+# Regime-Aware Volatility & VaR Engine: web page + API.
+# Serving only: the model runs in NumPy, so the container needs about 150 MB of
+# memory. To train, use requirements.txt on a normal machine (PRODUCTION_GUIDE.md).
 FROM python:3.13-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 VOLENGINE_CONFIG=/app/configs/production.yaml
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    VOLENGINE_CONFIG=/app/configs/production.yaml \
+    VOLENGINE_REQUIRE_KEY=1 \
+    VOLENGINE_LIVE_DATA=1 \
+    OPENBLAS_NUM_THREADS=1 MALLOC_ARENA_MAX=2
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir -r requirements.txt
+COPY requirements-serve.txt .
+RUN pip install -r requirements-serve.txt
 
 COPY src/ src/
 COPY volengine/ volengine/
@@ -20,6 +25,6 @@ RUN useradd --create-home app && mkdir -p reports && chown -R app /app/logs /app
 USER app
 
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
-CMD ["uvicorn", "volengine.api:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/health', timeout=4)"
+CMD ["sh", "-c", "exec uvicorn volengine.api:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

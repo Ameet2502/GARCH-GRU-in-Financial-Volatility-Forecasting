@@ -1,4 +1,4 @@
-# Production guide: Regime-Aware Volatility & VaR Engine v1.0.0
+# Production guide: Regime-Aware Volatility & VaR Engine v1.1.0
 
 This folder now holds two layers:
 
@@ -23,7 +23,9 @@ Start with `reports/VALIDATION_REPORT.md` and `reports/MODEL_CARD.md`.
 | Monitoring | Daily backtests over 250 days, accuracy vs GARCH, input-range and drift checks; REVIEW automatically falls back to GARCH | `volengine/monitoring.py` |
 | Operations | CLI, REST API, daily job, historical replay, FRED data refresh that refuses silent revisions | `volengine/cli.py`, `api.py`, `ops.py`, `datafeed.py` |
 | Packaging | `requirements.txt`, `pyproject.toml`, `Dockerfile`, `docker-compose.yml`, GitHub Actions CI | project root |
-| Tests | 62 tests: risk statistics, look-ahead (truncation invariance), governance, tampering, serving decisions, API | `tests/` |
+| Public page | Forecast, regime, history and backtests from a cached snapshot, refreshed from FRED | `volengine/live.py`, `page.html` |
+| Light runtime | The signed model in NumPy, no PyTorch needed to serve | `volengine/numpy_model.py` |
+| Tests | 75 tests: match with PyTorch, risk statistics, look-ahead (truncation invariance), governance, tampering, serving decisions, API | `tests/` |
 
 ## 2. Set up on Windows (step by step)
 
@@ -102,6 +104,8 @@ Interactive documentation: open `http://localhost:8000/docs` in a browser.
 
 | Endpoint | Purpose |
 |---|---|
+| `GET /` | public page |
+| `GET /public/snapshot` | the page's numbers as JSON, no key needed |
 | `GET /health` | liveness, model id and status |
 | `GET /v1/model` | bundle hash, data range, validation verdict, headline metrics |
 | `POST /v1/forecast` | `{"asof": "YYYY-MM-DD" or null, "portfolio_value": number or null}` |
@@ -110,12 +114,36 @@ Interactive documentation: open `http://localhost:8000/docs` in a browser.
 
 A tampered bundle makes `/v1/forecast` return HTTP 503 instead of a number.
 
-## 6. Docker (server deployment)
+## 6. Put it online
+
+### Free hosting on Render (no secrets needed)
+
+1. Sign in at dashboard.render.com, then **New +**, then **Web Service**.
+2. Choose **Public Git Repository**, paste this repo's address and click **Connect**.
+3. Set: Name `ameet-volatility-var`, Language **Docker**, Branch `main`, Region **Singapore**, Instance type **Free**. Under **Advanced**, set Health Check Path to `/health`.
+4. Click **Deploy Web Service** and wait for **Live** (about 5 minutes).
+
+The address opens the public page: today's VaR, the regime, a year of history and the backtests. The server downloads new FRED data when it starts and every 6 hours after that. If a download fails, the page says which date its data stops at. A free server sleeps after 15 minutes without visitors and takes up to a minute to wake.
+
+The `/v1` API stays closed until you add `VOLENGINE_API_KEY` under **Environment**. Anything a free server writes (logs, new data) is lost when it restarts, so use the setup below when the audit log matters.
+
+| Setting | Meaning | In the image |
+|---|---|---|
+| `VOLENGINE_API_KEY` | key for the `/v1` routes | not set |
+| `VOLENGINE_REQUIRE_KEY` | `1` = keep `/v1` closed when no key is set | `1` |
+| `VOLENGINE_LIVE_DATA` | `1` = download new FRED data | `1` |
+| `VOLENGINE_REFRESH_HOURS` | hours between refreshes | 6 |
+
+### Why it fits a small server
+
+Training needs PyTorch; forecasting does not. `volengine/numpy_model.py` reads the same signed weight files and runs the network in NumPy, which cut memory from 636 MB to about 200 MB. `tests/test_numpy_model.py` compares it with PyTorch on 700 days for all 10 networks (within 0.002%) and with the validated replay file.
+
+### Your own server, with permanent logs
 
 ```bash
 echo "VOLENGINE_API_KEY=choose-a-long-secret" > .env
 docker compose build
-docker compose up -d api                    # API on port 8000
+docker compose up -d api                    # page and API on port 8000
 docker compose run --rm daily               # the daily job: update-data + run-daily
 ```
 
@@ -135,4 +163,5 @@ The service switches to GARCH(1,1) by itself. Then:
 - Validation verdict PASS, but the ES rule passes only after a stress calibration chosen after a first look at the test period; see the validation report. Confirm on data after 2026-09-08.
 - The replay moves the model to REVIEW on 2026-01-16 after 6 breaches of 99% VaR in 250 days (the April 2025 shock); this is the governance working, and a re-approval policy is still to be decided.
 - Local CSV data in this release; a live deployment needs a licensed feed with publication timestamps.
-- Not built or run here: the Docker image (no Docker daemon in the build environment) and the live FRED download (blocked network). Both are standard and covered by tests with stand-ins.
+- `verify` warns that the code changed since training. That is expected for v1.1.0: only serving code changed and the tests show identical forecasts, but the validator should still note it before approving.
+- The image is built and run inside 512 MB by CI on every push.

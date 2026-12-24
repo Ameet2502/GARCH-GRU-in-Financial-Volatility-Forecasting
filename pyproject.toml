@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "volengine"
-version = "1.0.0"
+version = "1.1.0"
 description = "Regime-Aware Volatility & VaR Engine: production package"
 requires-python = ">=3.11"
-dependencies = ["torch", "numpy", "pandas", "scipy", "scikit-learn", "hmmlearn", "ruptures",
-                "fastapi", "uvicorn", "pydantic", "PyYAML"]
+# enough to forecast, monitor and serve; training needs the "train" extra
+dependencies = ["numpy", "pandas", "scipy", "fastapi", "uvicorn", "pydantic", "PyYAML"]
 
 [project.optional-dependencies]
+train = ["torch", "scikit-learn", "hmmlearn", "ruptures"]
 test = ["pytest", "httpx"]
 
 [project.scripts]
@@ -18,3 +19,6 @@ volengine = "volengine.cli:main"
 
 [tool.setuptools]
 packages = ["volengine", "src"]
+
+[tool.setuptools.package-data]
+volengine = ["page.html"]
