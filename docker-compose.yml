@@ -1,7 +1,7 @@
 services:
   api:
     build: .
-    image: volengine:1.0.0
+    image: volengine:1.1.0
     ports: ["8000:8000"]
     environment:
       VOLENGINE_API_KEY: ${VOLENGINE_API_KEY:?set VOLENGINE_API_KEY in .env}
@@ -14,7 +14,7 @@ services:
   # one-shot daily job, run by cron / Task Scheduler:
   #   docker compose run --rm daily
   daily:
-    image: volengine:1.0.0
+    image: volengine:1.1.0
     profiles: ["jobs"]
     volumes:
       - ./logs:/app/logs

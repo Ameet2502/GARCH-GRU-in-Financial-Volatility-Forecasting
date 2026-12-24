@@ -4,6 +4,7 @@ Export the latest head hash to an external store (ticket, email, WORM bucket)
 to make the chain tamper-evident against someone rewriting the whole file."""
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import os
@@ -57,4 +58,15 @@ def file_sha256(path: str) -> str:
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
+    return h.hexdigest()
+
+
+def code_version() -> str:
+    from .config import PROJECT_ROOT
+    h = hashlib.sha256()
+    for pattern in ("src/*.py", "volengine/*.py"):
+        for p in sorted(glob.glob(os.path.join(PROJECT_ROOT, pattern))):
+            h.update(os.path.basename(p).encode())
+            with open(p, "rb") as fh:
+                h.update(fh.read())
     return h.hexdigest()

@@ -75,9 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         _print(rec)
         return 0
     if args.cmd == "verify":
-        from .audit import HashChainLog
+        from .audit import HashChainLog, code_version
         out = {"bundles": {}, "logs": {}}
-        from .training import code_version
         current_code = code_version()
         for m in reg.list_models():
             try:

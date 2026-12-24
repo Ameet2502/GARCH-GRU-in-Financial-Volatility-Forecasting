@@ -28,6 +28,13 @@ def fetch_fred(series_id: str, timeout: int = 30) -> pd.Series:
     return s
 
 
+def _write_csv(s: pd.Series, path: str) -> None:
+    """Write beside the file, then swap: a forecast never reads a half-written CSV."""
+    tmp = f"{path}.tmp"
+    s.to_csv(tmp)
+    os.replace(tmp, path)
+
+
 def _merge(old: pd.Series, new: pd.Series, rel_tol: float) -> tuple[pd.Series, int, list[str]]:
     common = old.index.intersection(new.index)
     diff = ((new.loc[common] - old.loc[common]).abs() / old.loc[common].abs().clip(lower=1e-9))
@@ -59,9 +66,9 @@ def update_all(cfg: Config, fetch=fetch_fred, rel_tol: float = 0.005) -> dict:
         if added:
             before = file_sha256(path)
             if sid == "SP500":
-                merged.rename(d["prices_close_col"]).rename_axis(d["prices_date_col"]).to_csv(path)
+                _write_csv(merged.rename(d["prices_close_col"]).rename_axis(d["prices_date_col"]), path)
             else:
-                merged.rename(sid).rename_axis("observation_date").to_csv(path)
+                _write_csv(merged.rename(sid).rename_axis("observation_date"), path)
             report[sid] = {"status": "UPDATED", "rows_added": added, "last_date": str(merged.index.max().date()),
                            "sha256_before": before, "sha256_after": file_sha256(path)}
         else:

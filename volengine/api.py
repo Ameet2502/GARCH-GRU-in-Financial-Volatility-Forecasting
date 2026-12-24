@@ -1,46 +1,84 @@
 """REST API.
 
+    GET  /                       public page: today's forecast, history and backtests
+    GET  /public/snapshot        the same numbers as JSON (cached, read-only)
     GET  /health                 liveness and the model being served
     GET  /v1/model               manifest summary and status
     POST /v1/forecast            {"asof": "YYYY-MM-DD" | null, "portfolio_value": number | null}
     GET  /v1/monitor             latest monitoring report written by run-daily
     GET  /v1/audit/verify        integrity of bundles and logs
 
-Set VOLENGINE_API_KEY to require an `X-API-Key` header on /v1 routes.
+Set VOLENGINE_API_KEY to require an `X-API-Key` header on /v1 routes. With
+VOLENGINE_REQUIRE_KEY=1 (set in the Docker image) and no key configured, the
+/v1 routes stay closed instead of open. The public page needs no key: it only
+reads a cached snapshot.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
+from contextlib import asynccontextmanager
 from datetime import date
 from functools import lru_cache
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
 from .audit import HashChainLog
 from .config import load_config
 from .engine import ForecastEngine
+from .live import LiveState
 from .registry import IntegrityError
-
-app = FastAPI(title="Regime-Aware Volatility & VaR Engine", version=__version__)
-
 
 @lru_cache(maxsize=1)
 def get_engine() -> ForecastEngine:
     return ForecastEngine(load_config())
 
 
+live = LiveState.from_env(lambda: get_engine())
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    live.start()
+    yield
+    live.stop()
+
+
+app = FastAPI(title="Regime-Aware Volatility & VaR Engine", version=__version__, lifespan=lifespan)
+PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html")
+CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:"
+
+
 def require_key(x_api_key: str | None = Header(default=None)) -> None:
     expected = os.environ.get("VOLENGINE_API_KEY")
-    if expected and x_api_key != expected:
+    if not expected and os.environ.get("VOLENGINE_REQUIRE_KEY") == "1":
+        raise HTTPException(status_code=503, detail="API key not configured on this server; /v1 is closed")
+    if expected and not hmac.compare_digest((x_api_key or "").encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="missing or invalid X-API-Key")
 
 
 class ForecastRequest(BaseModel):
     asof: date | None = Field(default=None, description="Close of this trading day; default latest")
     portfolio_value: float | None = Field(default=None, gt=0, description="Long S&P 500 position, any currency")
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def page() -> HTMLResponse:
+    with open(PAGE, encoding="utf-8") as fh:
+        return HTMLResponse(fh.read(), headers={"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff",
+                                                "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/public/snapshot")
+def snapshot(response: Response) -> dict:
+    if live.snapshot is None:
+        raise HTTPException(status_code=503, detail="the first forecast is still being prepared; try again shortly")
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return live.snapshot
 
 
 @app.get("/health")

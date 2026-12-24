@@ -19,16 +19,13 @@ import os
 
 import numpy as np
 import pandas as pd
-import torch
-
-from src.har_cell import HARGarchGRUModel
-from src.multitask_model import RegimeAwareMultiTaskGARCHGRU
 
 from . import __version__
 from .audit import HashChainLog
 from .config import Config
 from .features import (HAR_INPUTS, MODEL_INPUTS, REGIME_COLS, REGIME_NAMES, SCALED_INPUTS, FeatureParams,
                        compute_features, windows_at)
+from .numpy_model import HARModel, RegimeModel
 from .pit import MACRO_FEATURES, build_macro_panel, load_prices
 from .quality import check_inputs
 from .registry import IntegrityError, Registry
@@ -59,16 +56,9 @@ class ForecastEngine:
             self.tails = json.load(fh)
         with open(os.path.join(d, "model_config.json")) as fh:
             self.mcfg = json.load(fh)
-        m = self.mcfg["model"]
-        self.champions, self.hars = [], []
-        for s in self.manifest["seeds"]:
-            c = RegimeAwareMultiTaskGARCHGRU(input_size=len(MODEL_INPUTS), hidden_size=m["hidden_size"],
-                                             dropout=m["dropout"], num_layers=m["num_layers"])
-            c.load_state_dict(torch.load(os.path.join(d, f"champion_seed{s}.pt"), weights_only=True))
-            self.champions.append(c.eval())
-            h = HARGarchGRUModel(input_size=len(HAR_INPUTS), hidden_size=m["hidden_size"], dropout=m["dropout"])
-            h.load_state_dict(torch.load(os.path.join(d, f"har_seed{s}.pt"), weights_only=True))
-            self.hars.append(h.eval())
+        seeds = self.manifest["seeds"]
+        self.champions = [RegimeModel(os.path.join(d, f"champion_seed{s}.pt")) for s in seeds]
+        self.hars = [HARModel(os.path.join(d, f"har_seed{s}.pt")) for s in seeds]
 
     # ------------------------------------------------------------------ helpers
     def status(self) -> str:
@@ -102,14 +92,12 @@ class ForecastEngine:
         return out
 
     def _champion(self, X: np.ndarray, E: np.ndarray) -> dict:
-        xs, es = torch.from_numpy(np.ascontiguousarray(X)), torch.from_numpy(np.ascontiguousarray(E))
         vols, probs = [], []
-        with torch.no_grad():
-            for mdl in self.champions:
-                v, logits = mdl(xs, es)
-                vols.append(v.numpy())
-                probs.append(torch.softmax(logits, dim=-1).numpy())
-            har = np.stack([h(xs[..., :len(HAR_INPUTS)], es).numpy() for h in self.hars]).mean(axis=0)
+        for mdl in self.champions:
+            v, p = mdl(X, E)
+            vols.append(v)
+            probs.append(p)
+        har = np.stack([h(X[..., :len(HAR_INPUTS)], E) for h in self.hars]).mean(axis=0)
         vols = np.stack(vols)
         return {"sigma": vols.mean(axis=0), "seed_sigmas": vols, "regime_head": np.stack(probs).mean(axis=0),
                 "har_sigma": har}

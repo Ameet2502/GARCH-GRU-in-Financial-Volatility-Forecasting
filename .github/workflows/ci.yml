@@ -1,5 +1,7 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +18,23 @@ jobs:
         run: python -m volengine verify
       - name: Tests
         run: python -m pytest -q
+
+  image:
+    # Builds the image that is hosted and runs it with a free server's memory limit.
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t volengine .
+      - name: Run it in 512 MB
+        run: |
+          docker run -d --name ve --memory 512m --memory-swap 512m -p 8000:8000 volengine
+          for i in $(seq 1 45); do curl -fsS localhost:8000/public/snapshot -o snap.json && break; sleep 2; done
+          python3 -c "import json; s=json.load(open('snap.json')); assert s['forecast']['sigma_pct'] > 0 and len(s['history']['date']) == 250; print(s['forecast']['asof'], s['forecast']['risk_pct'])"
+          curl -fsS localhost:8000/ | grep -q "S&amp;P 500"
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/v1/model)" = 503
+          sleep 60   # let the live FRED update run
+          python3 -c "import json,urllib.request as u; s=json.load(u.urlopen('http://localhost:8000/public/snapshot')); print('data as of', s['forecast']['asof'], s.get('data_update'), s['forecast']['fallback_reasons'])"
+          docker stats --no-stream ve
+          docker logs ve 2>&1 | tail -20
+          test "$(docker inspect -f '{{.State.OOMKilled}}' ve)" = false

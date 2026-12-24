@@ -1,0 +1,9 @@
+# What the hosted service needs: no PyTorch, scikit-learn or hmmlearn.
+# Same versions as requirements.txt, which adds the training libraries.
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+fastapi==0.168.4
+uvicorn==0.54.0
+pydantic==2.13.5
+PyYAML==6.0.3
