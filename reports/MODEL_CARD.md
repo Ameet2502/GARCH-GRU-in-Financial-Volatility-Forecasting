@@ -1,65 +1,40 @@
-# Model card: Regime-Aware Volatility & VaR Engine
+# Model card: S&P 500 one-day VaR and Expected Shortfall
 
 | Field | Value |
 |---|---|
-| Model id | `vol-20261223-v1` |
+| Model id | `vol-20261225-v2` |
 | Status | SHADOW |
 | Owner | Ameet Badhei |
-| Bundle hash (SHA-256) | `5f6e0bfe6082771f31829f692c52ee0edda4fb40c64ec29d4d131bcc1c372acd` |
-| Code version | `5004922e2e6a42b2` |
-| Config fingerprint | `1512db136e9dbb2b` |
-| Engine version | 1.0.0 |
-| Created | 2026-12-23T15:35:01+00:00 |
-| Data | S&P 500 closes 2013-01-02 to 2026-09-08 (3441 days) and FRED VIXCLS, BAA10Y, T10Y3M, DFF, CPIAUCSL |
+| Independent validator | none yet |
+| Bundle hash (SHA-256) | `a75d86ccb809f41b6f1a2619334c3aeb316c00f98200a29876bd411f27ae9eb3` |
+| Trained on | 2013-01-15 to 2026-09-08 |
+| Frozen on | 2026-12-25 |
+| Next review | 12 months after freezing, or earlier if a stop rule fires |
 
-## Purpose and use
+## What it is for
 
-Forecasts next-day S&P 500 volatility and turns it into one-day 95% and 99% Value-at-Risk and 97.5% Expected Shortfall, for a long index position. Outputs are return thresholds in percent; multiply by position value for money amounts.
+One-day-ahead 95% and 99% VaR and 97.5% Expected Shortfall for a long S&P 500 position, for internal risk monitoring and limits. It is not for other indices, single stocks, longer horizons or regulatory capital.
 
-Intended use: daily risk limits, position sizing and risk reporting for S&P 500 exposure. Not intended for: single stocks, other indices or currencies without retraining and revalidation; horizons longer than one day (no square-root-of-time scaling is validated); regulatory capital without independent validation.
+## The three layers
 
-## How it works
+| Layer | Model | Needs | Role |
+|---|---|---|---|
+| Champion | formula below x GRU correction (5 seeds, 16 units, last 22 days) | prices, VIX | shadow: shown and tested, not used |
+| Official | `s2 = 8.3e-07 + 8.3e-07 e2 + 0.308 e2 (after a fall) + 0.695 s2 + 0.104 VIX2/252` | prices, VIX | the number in use |
+| Backstop | `s2 = 0.0262 + 0.169 e2 + 0.817 s2` | prices | used if the VIX is missing, stale or out of range |
 
-1. Inputs, point in time: daily returns, a GARCH(1,1) conditional volatility and standardized residual (scaled on training data), and the causal probabilities of a 3-state hidden Markov model on realized volatility, VIX, BAA credit spread, term spread and real Fed funds rate. Macro values enter only once published (CPI 45 days after its reference month starts; daily FRED rates and spreads one trading day late; VIX the same day).
-2. Champion: two stacked HAR-GARCH-GRU layers (16 units, dropout 0.1) with a volatility head and a regime head (loss = MSE + 0.001 x soft cross-entropy), averaged over 5 seeds.
-3. Risk: VaR = mu + q x sigma, ES = mu + e x sigma, with q taken from the champion's own standardized training residuals (q95 -2.370, q99 -3.844). The ES multiplier is the more conservative of the full training sample (-4.151) and the most volatile 250 training days, 2020-02-20 to 2021-02-16 (-4.722), following the FRTB principle of calibrating ES to a stress period: -4.722.
-4. Challenger and fallback: GARCH(1,1) (omega 0.0369, alpha 0.1831, beta 0.7859), served whenever the champion is not approved or fails a check.
+VaR and ES are the model's volatility times the quantile and tail mean of its own past standardized residuals (filtered historical simulation). The correction stayed between x0.62 and x1.38 in training; outside x0.50 to x1.73 it is ignored.
 
-## Performance (target: 5-day realized volatility of the next day, percent)
+The regime shown on the page (calm, neutral, stress) is a display from the first version. No risk number uses it.
 
-Train 2014-01-01 to 2024-06-30; validation 2024-07-01 to 2024-12-31 (early stopping only); test from 2025-01-01, used once.
+## Why it can be explained
 
-| Model | Validation MSE | Test MSE | Test R2 | Test QLIKE |
-|---|---|---|---|---|
-| Regime-aware multi-task GARCH-GRU (5-seed ensemble) | 0.0183 | 0.0561 | 0.836 | 0.1112 |
-| HAR GARCH-GRU (5-seed ensemble) | 0.0191 | 0.0501 | 0.853 | 0.1038 |
-| GARCH(1,1) (challenger) | 0.0526 | 0.1017 | 0.702 | 0.2368 |
-| GJR-GARCH(1,1) | 0.0568 | 0.0990 | 0.710 | 0.2137 |
-| RiskMetrics EWMA (lambda 0.94) | 0.0935 | 0.2345 | 0.313 | 0.3642 |
+The official number is one line of arithmetic. In the fitted formula, a fall adds 0.31 times its square to tomorrow's variance and a rise adds almost nothing directly; yesterday's variance carries over at 70%; the rest comes from the VIX. The neural part is reported as one multiplier per day, so its effect is always visible.
 
-Seed spread of the champion's test MSE: 0.0532 to 0.0678. Diebold-Mariano, champion vs GARCH(1,1) on test: statistic -4.00, p 7.5e-05.
+## Limits
 
-## Test-period backtest of the champion
-
-| Measure | Breaches | Expected | Kupiec p | Christoffersen p | Basel zone |
-|---|---|---|---|---|---|
-| 95% VaR | 16 of 421 | 21.1 | 0.239 | 0.632 | GREEN |
-| 99% VaR | 7 of 421 | 4.2 | 0.212 | 0.096 | GREEN |
-
-97.5% ES exceedance test (McNeil-Frey), stressed calibration: 7 exceedances, p 0.065. With the full-sample calibration alone: p 0.024.
-
-## Regimes
-
-States are named by average realized volatility. Because the HMM also sees rates and spreads, they are joint macro-volatility states, not pure volatility states: Calm covers most of 2013 to 2018, Neutral the tighter-policy years (2019, 2023 onward), Stress 2020 to 2022 and short episodes such as April 2025.
-
-## Limitations
-
-- One index, one-day horizon, long position only.
-- After a shock the champion's VaR can overshoot (99% VaR reached about -17% in April 2025), which is conservative but costly; the 5-day realized-volatility target chases recent moves.
-- The HMM fit depends on its starting point; the production fit takes the best of 10 starts and requires persistent states, and its regimes are a different solution from the research run.
-- The ES test has little power with about 10 exceedances in the test period.
-- Monthly macro data and daily FRED data are taken from local files; a live deployment needs a licensed feed with publication timestamps.
-
-## Monitoring and governance
-
-Daily: data-quality and out-of-domain checks before each forecast; after each outcome, 95% and 99% coverage tests and the Basel traffic light over 250 days, an ES test, accuracy against GARCH(1,1) over 60 days, input-range checks and drift statistics. A REVIEW result moves the model to REVIEW and the service falls back to GARCH(1,1) until a validator other than the owner signs it back in. Every forecast, outcome and status change is written to hash-chained logs.
+- One index, one day, long position. An Indian book needs NIFTY and India VIX, a refit and a new validation.
+- Closing prices only: no intraday information.
+- The data files are free public data. A bank needs a licensed feed.
+- After a sudden shock from a calm market (February 2018, for example), the first loss will exceed VaR. No model of this type avoids that.
+- Expected Shortfall is the weakest output; see the validation report.
