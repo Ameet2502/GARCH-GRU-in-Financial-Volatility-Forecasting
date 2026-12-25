@@ -86,3 +86,29 @@ def test_public_routes_and_closed_api(sandbox, monkeypatch):
     assert client.get("/v1/model").status_code == 503            # no key configured: closed, not open
     assert client.post("/v1/forecast", json={}).status_code == 503
     api.get_engine.cache_clear()
+
+
+def test_page_is_told_to_wait_for_fresh_data_after_a_cold_start(engine, monkeypatch):
+    """The first visitor wakes the server: old numbers must be marked, never cached, then replaced."""
+    from volengine import api
+
+    seen = {}
+    client = TestClient(api.app)
+
+    def update(_cfg):
+        r = client.get("/public/snapshot")               # a visitor arrives during the download
+        seen.update(updating=r.json()["updating"], cache=r.headers["cache-control"])
+        return {"SP500": {"status": "UPDATED"}}
+
+    live = LiveState(lambda: engine, fetch_live=True, update=update)
+    monkeypatch.setattr(api, "live", live)
+    live.refresh()
+    assert seen == {"updating": True, "cache": "no-store"}
+    r = client.get("/public/snapshot")
+    assert r.json()["updating"] is False and "max-age" in r.headers["cache-control"]
+
+
+def test_a_failed_download_also_ends_the_waiting(engine):
+    live = LiveState(lambda: engine, fetch_live=True, update=lambda cfg: 1 / 0)
+    live.refresh()
+    assert live.updating is False

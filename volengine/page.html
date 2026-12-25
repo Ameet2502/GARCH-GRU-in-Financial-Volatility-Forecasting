@@ -165,7 +165,8 @@ function render(S){
  const f=S.forecast,H=S.history,champ=f.served_model!=="garch11_challenger",r=f.risk_pct;
  $("asof").textContent=`Forecast for the next trading day after ${day(f.asof,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}.`;
  $("stale").replaceChildren();
- if(S.data_stale)$("stale").append(el("div",`The stored market data stops at ${day(f.asof)}, so this is the forecast for that date, not for today. The page updates itself when newer data can be downloaded.`,"note"));
+ if(S.updating)$("stale").append(el("div",`Downloading the latest market data. Until it arrives, this shows ${day(f.asof)}.`,"note"));
+ else if(S.data_stale)$("stale").append(el("div",`The stored market data stops at ${day(f.asof)}, so this is the forecast for that date, not for today. The page updates itself when newer data can be downloaded.`,"note"));
  if(f.fallback_reasons.length)$("stale").append(el("div","A safety check failed, so plain GARCH(1,1) is in use: "+f.fallback_reasons.join("; "),"note"));
  const upd=()=>{const v=Number($("pv").value.replace(/[^\d.]/g,""))||0;$("hero").textContent=money(-r.var_99/100*v);
   $("herotext").textContent=`On 99 days out of 100, the loss should be smaller than this. That is the 99% one-day value at risk (VaR).`};
@@ -186,7 +187,7 @@ function render(S){
   chart($("c2"),H,{height:260,desc:"Forecast daily volatility from two models and the realized volatility.",
    lines:[{v:H.realized_vol,c:"var(--real)"},{v:H.garch_sigma,c:"var(--garch)"},{v:H.champion_sigma,c:"var(--champ)"}],
    tip:i=>[["GARCH-GRU",H.champion_sigma[i],"var(--champ)"],["GARCH(1,1)",H.garch_sigma[i],"var(--garch)"],["Actual",H.realized_vol[i],"var(--real)"]]})};
- draw();let w=innerWidth;addEventListener("resize",()=>{if(innerWidth!==w){w=innerWidth;draw()}});
+ draw();let w=innerWidth;onresize=()=>{if(innerWidth!==w){w=innerWidth;draw()}};
  table($("hist"),["Date","Return","GARCH-GRU volatility","GARCH volatility","Actual","GARCH-GRU 99% VaR","GARCH 99% VaR"],
   H.date.map((d,i)=>[day(d),pct(H.return[i]),pct(H.champion_sigma[i]),pct(H.garch_sigma[i]),pct(H.realized_vol[i]),pct(H.champion_var_99[i]),pct(H.garch_var_99[i])]).reverse());
  table($("bt"),["Model","VaR level","Limit broken on","Expected","Basel zone","Result"],S.backtest.map(b=>[b.model,b.level,`${b.breaches} of ${b.days}`,b.expected.toFixed(1),b.basel_zone?b.basel_zone[0]+b.basel_zone.slice(1).toLowerCase():"–",el("td",b.passed?"✓ Pass":"✗ Fail",b.passed?"ok":"bad")]));
@@ -197,9 +198,9 @@ function render(S){
  table($("checks"),["Check","Result","Detail"],S.checks.map(c=>[c.name.replaceAll("_"," "),el("td",c.status==="PASS"?"✓ Pass":"✗ "+c.status[0]+c.status.slice(1).toLowerCase(),c.status==="PASS"?"ok":"bad"),c.detail]));
  $("tech").textContent=`Model ${f.model_id}, engine ${S.engine_version}, page updated ${new Date(S.generated_at).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"})}.`;
 }
-let tries=0;
+let tries=0,polls=0;
 async function load(){
- try{const r=await fetch("/public/snapshot");if(!r.ok)throw new Error(r.status);const S=await r.json();$("content").hidden=false;render(S)}
+ try{const r=await fetch("/public/snapshot");if(!r.ok)throw new Error(r.status);const S=await r.json();$("content").hidden=false;render(S);if(S.updating&&polls++<60)setTimeout(load,4000)}
  catch(e){tries++;$("asof").textContent=tries<20?"Preparing the first forecast. This takes up to a minute after the server wakes up…":"The forecast could not be loaded. Please refresh the page in a few minutes.";if(tries<20)setTimeout(load,4000)}}
 load();
 </script>

@@ -89,6 +89,7 @@ class LiveState:
         self._thread: threading.Thread | None = None
         self.snapshot: dict | None = None
         self.data_update: dict | None = None
+        self.updating = fetch_live          # True until the first download has been tried
 
     @classmethod
     def from_env(cls, get_engine) -> "LiveState":
@@ -116,6 +117,8 @@ class LiveState:
                 self.rebuild()
         except Exception:  # noqa: BLE001 - keep the last good snapshot and try again next cycle
             log.exception("snapshot refresh failed")
+        finally:
+            self.updating = False
 
     def _loop(self) -> None:
         while True:
