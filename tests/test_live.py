@@ -21,8 +21,8 @@ def test_snapshot_matches_the_engine(engine):
     assert s["forecast"]["risk_pct"] == f["risk_pct"] and s["data_stale"] is False
     h = s["history"]
     assert {len(v) for v in h.values()} == {250}
-    row = [b for b in s["backtest"] if b["model"] != "GARCH(1,1)" and b["level"] == "99%"][0]
-    assert row["breaches"] == sum(np.array(h["return"]) < np.array(h["champion_var_99"]))
+    row = [b for b in s["backtest"] if b["model"] == "GJR-GARCH + VIX" and b["level"] == "99%"][0]
+    assert row["breaches"] == sum(np.array(h["return"]) < np.array(h["challenger_var_99"]))
     json.dumps(s, allow_nan=False)                          # valid JSON for browsers
 
 

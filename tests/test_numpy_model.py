@@ -13,12 +13,13 @@ from volengine.engine import ForecastEngine
 from volengine.features import HAR_INPUTS, MODEL_INPUTS, _logsumexp, windows_at
 from volengine.numpy_model import HARModel, RegimeModel, load_weights
 
+LEGACY = "vol-20261223-v1"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 @pytest.fixture(scope="module")
 def data(base_cfg):
-    eng = ForecastEngine(base_cfg)
+    eng = ForecastEngine(base_cfg, model_id=LEGACY)
     _, _, f = eng.features()
     pos = np.arange(len(f) - 700, len(f))          # validation and test period, April 2025 included
     return eng, windows_at(f, pos, eng.mcfg["model"]["window"], MODEL_INPUTS)
@@ -70,8 +71,8 @@ def test_reproduces_the_validated_history(base_cfg):
     """Same numbers, day by day, as the replay file written with PyTorch when the bundle was validated."""
     import pandas as pd
 
-    old = pd.read_csv(os.path.join(ROOT, "reports", "replay.csv"), parse_dates=["date"], index_col="date")
-    eng = ForecastEngine(base_cfg)
+    old = pd.read_csv(os.path.join(ROOT, "reports", "archive", LEGACY, "replay.csv"), parse_dates=["date"], index_col="date")
+    eng = ForecastEngine(base_cfg, model_id=LEGACY)
     _, _, f = eng.features()
     new = eng.forecast_frame(f, f.index.get_indexer(old.index))
     for col in ("champion_sigma", "challenger_sigma", "champion_var_99", "champion_es_975"):
