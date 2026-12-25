@@ -77,8 +77,11 @@ def page() -> HTMLResponse:
 def snapshot(response: Response) -> dict:
     if live.snapshot is None:
         raise HTTPException(status_code=503, detail="the first forecast is still being prepared; try again shortly")
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return live.snapshot
+    # Just after start-up the stored data is served while new data downloads. The page
+    # keeps asking until `updating` is false, so that first answer must not be cached.
+    updating = live.updating
+    response.headers["Cache-Control"] = "no-store" if updating else "public, max-age=300"
+    return {**live.snapshot, "updating": updating}
 
 
 @app.get("/health")
