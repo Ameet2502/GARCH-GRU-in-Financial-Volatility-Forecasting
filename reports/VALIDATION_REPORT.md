@@ -1,78 +1,108 @@
-# Validation report: `vol-20261223-v1`
+# Developer's test report: `vol-20261225-v2`
 
-Verdict on the untouched test period: **PASS**.
-Pass rules: 95% and 99% VaR coverage tests pass and neither is in the Basel red zone, the 97.5% ES test passes, and the champion's test MSE beats GARCH(1,1).
+This is the **developer's own testing**. It is not the independent validation that a bank must obtain.
 
-## Issues found in the research code and fixed here
+| Model | Gates of the protocol, all three periods |
+|---|---|
+| Champion (with neural correction) | PASS |
+| Official formula (GJR-GARCH + VIX) | PASS |
 
-| # | Issue | Effect | Fix |
+## Correction to the first version
+
+The first model (`vol-20261223-v1`) was reported as having about half the error of GARCH(1,1). That comparison was misleading. Its target was the 5-day realized volatility ending tomorrow, and four of those five returns are already known today. A formula with no AI, the four known days plus a GARCH forecast, scores 0.0407 on the same test against 0.0561 for that model. On tomorrow's risk itself, plain GARCH(1,1) did better than it (QLIKE 0.812 against 1.066, 2025 to September 2026; `old_claim_check.py`). The model is retired.
+
+## Method
+
+The rules were written before any result was seen (`research/model_selection/PROTOCOL.md`, a copy is in the bundle). Each forecast uses only data up to the previous close. The score is the FZ0 loss at 2.5%, which judges VaR and ES together; lower is better.
+
+### Selection, 2014 to 2022
+
+| Model | Score (FZ0) | 99% VaR broken | 97.5% VaR broken | Kupiec p (99 / 97.5) | Most in 250 days (99 / 97.5) | ES test p |
+|---|---|---|---|---|---|---|
+| GJR-GARCH + VIX + neural correction (champion, shadow) | 0.869 | 1.02% | 2.69% | 0.943 / 0.563 | 5 / 13 | 0.301 |
+| Neural network alone | 0.899 | 0.93% | 2.43% | 0.723 / 0.823 | 6 / 12 | 0.226 |
+| GJR-GARCH + VIX (official number) | 0.908 | 1.19% | 2.21% | 0.374 / 0.361 | 6 / 9 | 0.023 |
+| HAR + VIX | 0.911 | 1.28% | 2.34% | 0.199 / 0.620 | 8 / 11 | 0.016 |
+| Average of GJR and VIX | 0.927 | 1.15% | 2.38% | 0.491 / 0.719 | 5 / 12 | 0.186 |
+| Average of five formulas | 0.927 | 1.19% | 2.34% | 0.374 / 0.620 | 6 / 12 | 0.103 |
+| VIX alone | 0.943 | 1.41% | 2.87% | 0.063 / 0.272 | 10 / 13 | 0.169 |
+| GJR-GARCH | 1.002 | 1.15% | 2.25% | 0.491 / 0.439 | 6 / 9 | 0.042 |
+| GARCH(1,1) (backstop) | 1.010 | 1.24% | 2.56% | 0.277 / 0.856 | 6 / 11 | 0.077 |
+| EWMA (RiskMetrics) | 1.086 | 1.41% | 2.74% | 0.063 / 0.478 | 7 / 13 | 0.120 |
+| Historical simulation (500 days) | 1.348 | 1.68% | 3.71% | 0.003 / 0.001 | 11 / 25 | 0.072 |
+
+### Confirmation, 2023 to 2024
+
+| Model | Score (FZ0) | 99% VaR broken | 97.5% VaR broken | Kupiec p (99 / 97.5) | Most in 250 days (99 / 97.5) | ES test p |
+|---|---|---|---|---|---|---|
+| VIX alone | 0.707 | 0.60% | 1.39% | 0.327 / 0.084 | 3 / 6 | 0.730 |
+| HAR + VIX | 0.716 | 0.60% | 2.59% | 0.327 / 0.898 | 3 / 9 | 0.993 |
+| Average of GJR and VIX | 0.735 | 0.80% | 2.19% | 0.635 / 0.651 | 4 / 8 | 0.972 |
+| Average of five formulas | 0.751 | 0.80% | 2.39% | 0.635 / 0.874 | 4 / 9 | 0.954 |
+| GJR-GARCH + VIX (official number) | 0.772 | 1.00% | 2.39% | 0.993 / 0.874 | 4 / 8 | 0.543 |
+| Neural network alone | 0.783 | 1.00% | 2.59% | 0.993 / 0.898 | 4 / 9 | 0.629 |
+| GJR-GARCH + VIX + neural correction (champion, shadow) | 0.791 | 1.20% | 2.59% | 0.670 / 0.898 | 5 / 9 | 0.305 |
+| GJR-GARCH | 0.825 | 1.20% | 2.59% | 0.670 / 0.898 | 4 / 9 | 0.772 |
+| GARCH(1,1) (backstop) | 0.827 | 0.80% | 1.99% | 0.635 / 0.450 | 3 / 7 | 0.608 |
+| EWMA (RiskMetrics) | 0.828 | 0.60% | 1.79% | 0.327 / 0.285 | 3 / 6 | 0.837 |
+| Historical simulation (500 days) | 1.014 | 0.40% | 1.20% | 0.123 / 0.037 | 2 / 6 | 0.347 |
+
+### Reused test, Jan 2025 to 8 Sep 2026
+
+| Model | Score (FZ0) | 99% VaR broken | 97.5% VaR broken | Kupiec p (99 / 97.5) | Most in 250 days (99 / 97.5) | ES test p |
+|---|---|---|---|---|---|---|
+| GJR-GARCH + VIX + neural correction (champion, shadow) | 0.930 | 1.19% | 2.38% | 0.707 / 0.869 | 4 / 8 | 0.294 |
+| GJR-GARCH + VIX (official number) | 0.958 | 0.95% | 2.38% | 0.917 / 0.869 | 3 / 9 | 0.425 |
+| Neural network alone | 0.958 | 1.19% | 2.38% | 0.707 / 0.869 | 4 / 8 | 0.299 |
+| HAR + VIX | 0.962 | 0.95% | 1.90% | 0.917 / 0.411 | 3 / 7 | 0.191 |
+| Average of GJR and VIX | 0.965 | 0.95% | 1.66% | 0.917 / 0.242 | 3 / 6 | 0.149 |
+| VIX alone | 0.975 | 0.95% | 1.66% | 0.917 / 0.242 | 3 / 6 | 0.167 |
+| Average of five formulas | 0.982 | 0.95% | 1.66% | 0.917 / 0.242 | 3 / 6 | 0.091 |
+| GJR-GARCH | 1.028 | 1.19% | 2.61% | 0.707 / 0.883 | 4 / 9 | 0.422 |
+| GARCH(1,1) (backstop) | 1.100 | 1.19% | 2.14% | 0.707 / 0.626 | 4 / 7 | 0.104 |
+| EWMA (RiskMetrics) | 1.111 | 1.19% | 1.90% | 0.707 / 0.411 | 4 / 7 | 0.171 |
+| Historical simulation (500 days) | 1.272 | 1.43% | 3.33% | 0.410 / 0.301 | 6 / 13 | 0.170 |
+
+### Long check, 1994 to 2013 (no VIX data)
+
+| Model | Score (FZ0) | 99% VaR broken | 97.5% VaR broken | Kupiec p (99 / 97.5) | Most in 250 days (99 / 97.5) | ES test p |
+|---|---|---|---|---|---|---|
+| GJR-GARCH | 0.993 | 1.31% | 3.00% | 0.035 / 0.028 | 7 / 15 | 0.829 |
+| GARCH(1,1) (backstop) | 1.011 | 1.27% | 2.86% | 0.064 / 0.110 | 10 / 16 | 0.748 |
+| EWMA (RiskMetrics) | 1.017 | 1.27% | 2.74% | 0.064 / 0.282 | 11 / 15 | 0.826 |
+| Historical simulation (500 days) | 1.204 | 1.69% | 3.22% | 0.000 / 0.002 | 21 / 30 | 0.023 |
+
+## Is the difference real?
+
+Gain in score, with the one-sided Diebold-Mariano p-value (small means unlikely to be luck):
+
+| Comparison | Selection, 2014 to 2022 | Confirmation, 2023 to 2024 | Reused test, Jan 2025 to 8 Sep 2026 |
 |---|---|---|---|
-| 1 | Macro data aligned by observation date | May CPI used from 1 May, about six weeks before release; daily FRED rates and spreads used the evening before publication | Availability dates per series (`volengine/pit.py`), tested for truncation invariance |
-| 2 | GARCH variance path started from the full-sample variance, including test data | Small look-ahead in early values; forecasts for past days changed as new data arrived | Starts from the training variance, stored in the bundle |
-| 3 | RiskMetrics EWMA seeded with the full-sample variance | Same as 2 | Seeded with the training variance |
-| 4 | HMM fitted from a single start | From some starts EM returns two states that alternate every day | Best of 10 starts, persistent states required, all starts logged |
-| 5 | One training seed | Seed-to-seed test MSE ranges from 0.0532 to 0.0678, so a single run's number is partly luck | 5-seed ensemble; spread reported and used as a serving check |
-| 6 | Smoothed HMM output risk | Already fixed in research: causal forward filter | Kept; filter reimplemented from stored parameters so serving needs no hmmlearn |
-| 7 | Weekend values of daily FRED series sharing one availability date were picked in arbitrary order | Monday's real Fed funds rate could differ between a live run and a backfill; caught by the truncation-invariance test | Newest observation always wins (`sort by availability, then observation date`) |
+| Official formula over GARCH(1,1) | +0.102 (p below 0.001) | +0.055 (p 0.166) | +0.142 (p 0.001) |
+| Champion over GARCH(1,1) | +0.141 (p below 0.001) | +0.036 (p 0.346) | +0.170 (p 0.014) |
+| Champion over official formula | +0.039 (p 0.019) | -0.019 (p 0.683) | +0.028 (p 0.243) |
 
-## Expected Shortfall: what happened and what was changed
+Reading:
 
-The first production bundle calibrated ES on the full training sample only. On the test period its McNeil-Frey exceedance test failed (p 0.024): on the worst days of 2025, losses went further past VaR than any 2014-2024 average suggested. GARCH(1,1) failed the same test (p 0.028), so the gap is in the tail calibration, not the volatility forecast. A heavier generalized-Pareto (EVT) tail did not close it: the fitted tail index on training residuals was close to zero.
+1. Adding the VIX is the gain that holds up. The formula scored better than GARCH(1,1) in all three periods, clearly in two.
+2. The neural correction won the selection period under the written rule, so it is the champion. The evidence for it is thin: 70% of its gain over the formula came from 5 days, it was slightly worse in 2023 to 2024, and the Model Confidence Set cannot separate the two (p 0.62 for the formula).
+3. So the formula gives the official number, and the correction must prove itself on new days. This second step is the developer's judgement after seeing all three periods; the written rule alone would have preferred the champion.
 
-Remediation adopted: calibrate ES to a period of stress, as Basel FRTB requires, by taking the more conservative of the full-sample and the most volatile 250 training days (2020-02-20 to 2021-02-16). The stress window is chosen from training data only. Result on test: p 0.065.
+## Weak points a validator should press on
 
-Disclosure: this change was made after the test period had been looked at once, so the test period is no longer untouched for the ES rule, and the ES test has low power (7 exceedances). The validator should weigh this; a fresh out-of-time period (data after 2026-09-08) is the clean check.
+- **Expected Shortfall.** In 2014 to 2022 the ES exceedance test gave p 0.023 for the official formula: on its worst days, losses went somewhat further than its ES. The later periods pass. ES was not a gate in the protocol.
+- **Breaches cluster a little** for most models (Christoffersen test); p 0.33 for the official formula, which is fine, and lower for several others.
+- **Multiple tries.** Eleven models were compared, so the winner's selection-period score is flattering. The network's settings were fixed once and not tuned.
+- **2025 to September 2026 is not untouched.** The first version's report had already used it.
+- **HAR with VIX** scored better than the official formula in 2023 to 2024 and about the same in the other periods. It is a fair alternative.
+- **Refit frequency.** The contest refitted formulas every 21 days; the bundle is frozen. Yearly refitting gave the same scores (`refit_check.py`).
 
-## Research vs production numbers (test MSE)
+## Clean evidence still to come
 
-| Model | Research run | Production bundle |
-|---|---|---|
-| Regime-aware multi-task GARCH-GRU (5-seed ensemble) | 0.0628 | 0.0561 |
-| HAR GARCH-GRU (5-seed ensemble) | 0.0488 | 0.0501 |
-| GARCH(1,1) (challenger) | 0.1013 | 0.1017 |
-| GJR-GARCH(1,1) | 0.0989 | 0.0990 |
-| RiskMetrics EWMA (lambda 0.94) | 0.2345 | 0.2345 |
+Days after 2026-09-08 were not used for anything. `python -m volengine pilot` and the public page score them. 250 such days are required before the owner may ask for approval of the neural correction.
 
-The champion's research number came from one seed; the production ensemble is better than that single run and within the seed spread above.
+## Integrity checks
 
-## Replay of daily operation, 2025-01-02 to 2026-09-04
-
-The frozen model was run day by day as if live, starting ACTIVE, with every check and the monitor applied.
-
-- Forecasts: 420; champion served on 261 days, GARCH(1,1) on the rest.
-- Served-forecast breaches: 21 at 95%, 7 at 99%.
-- Days with a data-quality failure: 0; days with an out-of-domain failure: 0.
-
-Status events:
-- 2026-01-16: moved to REVIEW: coverage_99: 6 breaches in 250 days (expected 2.5); Kupiec p 0.059, Christoffersen p 0.095, conditional coverage p 0.042
-
-Champion monitor over the last 250 days of the replay:
-
-| Rule | Level | Detail |
-|---|---|---|
-| coverage_95 | PASS | 8 breaches in 250 days (expected 12.5); Kupiec p 0.163, Christoffersen p 0.466, conditional coverage p 0.290 |
-| coverage_99 | PASS | 3 breaches in 250 days (expected 2.5); Kupiec p 0.758, Christoffersen p 0.787, conditional coverage p 0.919 |
-| basel_99 | PASS | GREEN zone: 3 breaches of 99% VaR in 250 days |
-| es_975 | WARN | 3 exceedances, mean standardized shortfall -1.65, p 0.0 |
-| accuracy_vs_challenger | PASS | champion MSE 0.0097 vs GARCH(1,1) 0.0479 over last 60 days (ratio 0.20) |
-| ood_rate | PASS | 0% of the last 60 forecasts failed out-of-domain checks |
-| macro_range_vix | PASS | 0% of last 60 days outside training range [9.14, 82.69] |
-| macro_range_credit_spread | PASS | 0% of last 60 days outside training range [1.40, 4.31] |
-| macro_range_term_spread | PASS | 0% of last 60 days outside training range [-1.89, 2.97] |
-| macro_range_real_fed_funds | PASS | 0% of last 60 days outside training range [-8.24, 2.26] |
-| psi_log_return | PASS | PSI 0.068 over last 250 days vs training (information only) |
-| psi_cond_vol | WARN | PSI 0.466 over last 250 days vs training (information only) |
-| psi_std_resid | PASS | PSI 0.063 over last 250 days vs training (information only) |
-| psi_rv5 | PASS | PSI 0.248 over last 250 days vs training (information only) |
-| psi_vix | WARN | PSI 2.234 over last 250 days vs training (information only) |
-| psi_credit_spread | WARN | PSI 7.329 over last 250 days vs training (information only) |
-| psi_term_spread | WARN | PSI 5.501 over last 250 days vs training (information only) |
-| psi_real_fed_funds | WARN | PSI 4.128 over last 250 days vs training (information only) |
-| regime_mix | PASS | 17% of last 250 days in the Stress regime |
-
-## Open items before live use
-
-- Independent validator review and sign-off (the owner cannot approve the model).
-- Licensed price and macro feeds with publication timestamps instead of local CSV files.
-- Store each day's log head hash outside the server (ticket system or write-once storage).
-- Decide a re-approval policy after a REVIEW caused by a market shock.
+- Scrambling all data after 29 June 2018 changed no forecast before that date (no look-ahead).
+- Three other sets of random seeds gave scores of 0.865 to 0.867 against 0.869.
+- The NumPy serving code matches PyTorch, and the production fit uses the contest's own functions (`tests/test_hybrid.py`).

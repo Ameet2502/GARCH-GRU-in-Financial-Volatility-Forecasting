@@ -1,0 +1,95 @@
+{
+  "bundle_hash": "a75d86ccb809f41b6f1a2619334c3aeb316c00f98200a29876bd411f27ae9eb3",
+  "code_version": "3097c25c5ae47688a23c941a92297a7175284605e3a4bde2929d4f5c126c4267",
+  "config_fingerprint": "668da446852204ad5daba5cf4e4f3e418bc56101077d764b9da7cb607618d1e7",
+  "created_at": "2026-12-25T04:05:22+00:00",
+  "data": {
+    "files": {
+      "BAA10Y.csv": "31a19f94d46fde37dbc95e8d530fad3c4a7fc9720dafebcfcaa10fb3f22afc51",
+      "CPIAUCSL.csv": "083c19ad54e538065de8e0734434beb0f6f5c4220380f7effaec22e962e0e0c3",
+      "DFF.csv": "27e8c212d7d8bcc0454c274b65755f0da2aec2a23d507f1500019bc888e84a5f",
+      "SP500_full.csv": "4598c65d4444e670b9d04e7c38e36dee7fb59f7151ff3fe79ecc4ad490f8f379",
+      "T10Y3M.csv": "f13ed174307cf9c54b6bfc10e32557b0e146c47267b7feae8defb4ad24b145c0",
+      "VIXCLS.csv": "8ad4a63fdf20ee257ce02a6a18ccc184af21d8ee971a7c76d7a150f3348f5b8b"
+    },
+    "first_date": "2013-01-15",
+    "last_date": "2026-09-08",
+    "n_prices": 3441
+  },
+  "engine_version": "2.0.0",
+  "files": {
+    "PROTOCOL.md": "c8420d432148c13ec501523aace32bbd9e36d9debbcc954c5c5757edb23f9bff",
+    "correction_seed0.pt": "3ed1729e3c29cff5e1a6edecf1da0da2d32fdcf0a26f4ee2bc1cf678d14b8b33",
+    "correction_seed1.pt": "c55fbf387db8b9b07136f3239a52dc53de051e3e2bd0639ce40a4b01a48b5999",
+    "correction_seed2.pt": "0d09bf9ee4e47563bac7b0e74adb4709041f2d87388ab94fce46853140b298e8",
+    "correction_seed3.pt": "48df4ada0cec3bb78da5c1399d5a9d2330570d88b733f61389d952a30b56fcb3",
+    "correction_seed4.pt": "8eff4fafcfbafdba309907b8450d3cb66206dd3292f4ea2ff17f108da155d649",
+    "evaluation.json": "348fd57e0a6113e395e42de98a351b439c983b1474a82fbf9c913e693f042cc5",
+    "feature_params.json": "38c02e220792dda03436492f5ef57913cbe424862110b20be28836c7b59cb85d",
+    "hybrid.json": "2c1bfd02d1b8454ccdeb4e0e0b6762862dc612898baf7432f1591bee4e4cc2af",
+    "model_config.json": "f2083c7d9d0bc6dc32985446fb4682368e8d4e1519905bb7ad2d79bf0a53189b",
+    "tails.json": "6475f9d9a849e7bc7dac8030f46f199a4f4e24f778f720341a564a2c3f59f7fb"
+  },
+  "headline": {
+    "scores": {
+      "confirmation": {
+        "combo_all_mean": 0.751,
+        "combo_gjr_vix_mean": 0.7352,
+        "ewma": 0.8282,
+        "garch": 0.8273,
+        "gjr": 0.8249,
+        "gjr_vix": 0.7721,
+        "gru_hybrid": 0.7915,
+        "gru_pure": 0.7827,
+        "har_vix": 0.7165,
+        "hs500": 1.014,
+        "vix_only": 0.7069
+      },
+      "reused_test": {
+        "combo_all_mean": 0.9821,
+        "combo_gjr_vix_mean": 0.9647,
+        "ewma": 1.1115,
+        "garch": 1.1,
+        "gjr": 1.0281,
+        "gjr_vix": 0.958,
+        "gru_hybrid": 0.93,
+        "gru_pure": 0.9583,
+        "har_vix": 0.9623,
+        "hs500": 1.2716,
+        "vix_only": 0.9745
+      },
+      "selection": {
+        "combo_all_mean": 0.9268,
+        "combo_gjr_vix_mean": 0.9268,
+        "ewma": 1.0865,
+        "garch": 1.0096,
+        "gjr": 1.0023,
+        "gjr_vix": 0.9076,
+        "gru_hybrid": 0.8687,
+        "gru_pure": 0.8993,
+        "har_vix": 0.9109,
+        "hs500": 1.3477,
+        "vix_only": 0.9433
+      }
+    }
+  },
+  "kind": "hybrid_v2",
+  "model_id": "vol-20261225-v2",
+  "official_model_validation": {
+    "passed": true,
+    "reasons": []
+  },
+  "owner": "Ameet Badhei",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "training_seconds": 21.3,
+  "validation": {
+    "passed": true,
+    "reasons": []
+  }
+}

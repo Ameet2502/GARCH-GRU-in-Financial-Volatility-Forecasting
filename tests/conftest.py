@@ -11,6 +11,7 @@ sys.path.insert(0, ROOT)
 from volengine.config import load_config  # noqa: E402
 from volengine.registry import Registry  # noqa: E402
 
+LEGACY = "vol-20261223-v1"          # the first bundle, kept so old forecasts can be reproduced
 PROD_REGISTRY = os.path.join(ROOT, "registry", "models")
 
 
@@ -26,11 +27,9 @@ def base_cfg():
     return load_config()
 
 
-@pytest.fixture()
-def sandbox(tmp_path, base_cfg):
+def _sandbox(tmp_path, base_cfg, model_id):
     """A fresh registry + logs holding a copy of the trained production bundle,
     registered as SHADOW, owned by a test owner. Production logs are untouched."""
-    model_id = _prod_model_id()
     reg_dir, logs_dir = tmp_path / "registry", tmp_path / "logs"
     stage = tmp_path / "stage"
     shutil.copytree(os.path.join(PROD_REGISTRY, model_id), stage)
@@ -46,3 +45,13 @@ def sandbox(tmp_path, base_cfg):
     reg.register(model_id, str(stage), prod["owner"], meta)
     return {"cfg": cfg, "reg": reg, "model_id": model_id, "owner": prod["owner"], "tmp": tmp_path,
             "prod_validation": prod["validation"]}
+
+
+@pytest.fixture()
+def sandbox(tmp_path, base_cfg):
+    return _sandbox(tmp_path, base_cfg, _prod_model_id())
+
+
+@pytest.fixture()
+def legacy(tmp_path, base_cfg):
+    return _sandbox(tmp_path, base_cfg, LEGACY)

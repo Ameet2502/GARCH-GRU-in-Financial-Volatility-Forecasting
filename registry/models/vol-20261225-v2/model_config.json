@@ -1,0 +1,30 @@
+{
+ "model": {
+  "window": 22,
+  "horizon": 1,
+  "realized_vol_days": 5,
+  "hidden_size": 16,
+  "num_layers": 2,
+  "dropout": 0.1,
+  "lr": 0.02,
+  "batch_size": 128,
+  "max_epochs": 40,
+  "patience": 6,
+  "lambda_aux": 0.001,
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "hmm_states": 3
+ },
+ "risk": {
+  "var_levels": [
+   0.05,
+   0.01
+  ],
+  "es_level": 0.025
+ }
+}

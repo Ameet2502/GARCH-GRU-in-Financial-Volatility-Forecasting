@@ -155,3 +155,18 @@ def psi(values: np.ndarray, edges: list[float], train_props: list[float]) -> flo
     exp = np.asarray(train_props, float)
     cur, exp = np.clip(cur, 1e-4, None), np.clip(exp, 1e-4, None)
     return float(np.sum((cur - exp) * np.log(cur / exp)))
+
+
+def fz0_loss(returns: np.ndarray, var_t: np.ndarray, es_t: np.ndarray, level: float = 0.025) -> np.ndarray:
+    """Joint score for VaR and ES at one level (Fissler-Ziegel; FZ0 in Patton, Ziegel and Chen 2019).
+    Lower is better. Unlike a coverage test it ranks models: it rewards being right, not only cautious."""
+    r, v, e = (np.asarray(a, float) for a in (returns, var_t, es_t))
+    return -(r <= v).astype(float) * (v - r) / (level * e) + v / e + np.log(-e) - 1
+
+
+def compare_fz0(returns, a: tuple, b: tuple, level: float = 0.025) -> dict:
+    """Is model A better than model B? a and b are (VaR, ES) arrays. Small p: A is better."""
+    la, lb = fz0_loss(returns, *a, level), fz0_loss(returns, *b, level)
+    stat = diebold_mariano(la, lb, lag=5)["statistic"]
+    return {"loss_a": float(la.mean()), "loss_b": float(lb.mean()), "a_better_p": float(stats.norm.cdf(stat)),
+            "b_better_p": float(stats.norm.sf(stat))}

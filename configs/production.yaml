@@ -29,6 +29,8 @@ data:
     max_abs_daily_return_pct: 25.0   # larger moves are flagged for manual check
     max_price_gap_bdays: 5
 
+# Used by the first bundle (vol-20261223-v1) and, for the pilot bundle, by the regime display only.
+# The pilot model is judged by the walk-forward contest in research/model_selection.
 splits:
   train: ["2014-01-01", "2024-06-30"]
   validation: ["2024-07-01", "2024-12-31"]
@@ -70,7 +72,10 @@ monitoring:
   macro_range_warn: 0.20
   macro_range_review: 0.50
   error_window: 60
-  error_ratio_review: 1.5         # champion MSE / challenger MSE
+
+pilot:                            # when the owner may ASK a validator for approval
+  min_fresh_days: 250             # trading days after the bundle's last training date
+  significance: 0.10              # champion must beat the official formula on the VaR/ES score at this level
 
 governance:
   registry_dir: registry

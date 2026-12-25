@@ -55,8 +55,8 @@ def history_from_logs(engine: ForecastEngine) -> pd.DataFrame:
             continue
         rows.append({"date": p["asof"], "served_sigma": p["sigma_pct"],
                      **{f"served_{k}": v for k, v in p["risk_pct"].items()},
-                     "champion_sigma": (p["champion"] or {}).get("sigma_pct", np.nan),
-                     "challenger_sigma": p["challenger"]["sigma_pct"],
+                     **{f"{w}_{k}": (p[w] or {}).get(f"{k}_pct", np.nan)
+                        for w in ("champion", "challenger") for k in SERVED_COLS},
                      "ret_next": o["payload"]["ret_next"], "rv_next": o["payload"]["rv_next"]})
     return pd.DataFrame(rows).set_index("date") if rows else pd.DataFrame()
 
@@ -99,22 +99,15 @@ def replay(cfg: Config, start: str, end: str | None = None, engine: ForecastEngi
         q = check_inputs(cfg, close.loc[:t], panel.loc[:t], t)
         ood = engine._ood_checks(f, pos)
         row = fr.iloc[k]
-        ok = q.status != "FAIL" and all(o["status"] != "FAIL" for o in ood) and \
-            row["champion_seed_cv"] <= cfg["serving"]["seed_disagreement_cv"]
-        if status == "ACTIVE" and ok:
-            served = "champion"
-        elif status == "LIMITED" and ok:
-            served = "champion" if row["champion_var_99"] <= row["challenger_var_99"] else "challenger"
-        else:
-            served = "challenger"
+        reasons, vix_ok = engine.reasons(q, ood, float(row["champion_seed_cv"]))
+        served, _ = engine.choose(status, row, not reasons, vix_ok)
         rec = {"date": t, "status": status, "served": served, "quality": q.status,
                "ood_fail": [o["name"] for o in ood if o["status"] == "FAIL"],
                "ret_next": float(f["log_return"].iloc[pos + 1]), "rv_next": float(f["rv5"].iloc[pos + 1]),
-               "champion_sigma": row["champion_sigma"], "challenger_sigma": row["challenger_sigma"],
                "p_stress": row["p_stress"]}
         for c in SERVED_COLS:
             rec[f"served_{c}"] = row[f"{served}_{c}"]
-            rec[f"champion_{c}"] = row[f"champion_{c}"]
+            rec[f"champion_{c}"], rec[f"challenger_{c}"] = row[f"champion_{c}"], row[f"challenger_{c}"]
         rows.append(rec)
         hist = pd.DataFrame(rows).set_index("date")
         rep = evaluate_monitor(cfg, engine.params, hist, f.loc[:t])

@@ -18,7 +18,7 @@ def _approve(sb, to="ACTIVE"):
 
 def test_shadow_serves_challenger_and_logs_champion(sandbox):
     r = ForecastEngine(sandbox["cfg"]).forecast(ASOF, portfolio_value=1e6)
-    assert r["status"] == "SHADOW" and r["served_model"] == "garch11_challenger"
+    assert r["status"] == "SHADOW" and r["served_model"] == "gjr_vix"
     assert r["champion"]["sigma_pct"] > 0 and r["challenger"]["sigma_pct"] > 0
     assert r["risk_pct"]["var_99"] < r["risk_pct"]["var_95"] < 0
     assert r["risk_money"]["var_99"] == pytest.approx(-r["risk_pct"]["var_99"] * 1e4, rel=1e-6)
@@ -29,7 +29,7 @@ def test_shadow_serves_challenger_and_logs_champion(sandbox):
 def test_active_serves_champion(sandbox):
     _approve(sandbox)
     r = ForecastEngine(sandbox["cfg"]).forecast(ASOF)
-    assert r["served_model"] == "regime_aware_multitask_ensemble"
+    assert r["served_model"] == "gjr_vix_neural"
     assert r["sigma_pct"] == pytest.approx(r["champion"]["sigma_pct"])
 
 
@@ -43,13 +43,13 @@ def test_out_of_domain_input_falls_back(sandbox):
     _approve(sandbox)
     cfg = sandbox["cfg"].copy_with(**{"serving.ood_scaled_band": [0.45, 0.55]})
     r = ForecastEngine(cfg).forecast(ASOF)
-    assert r["served_model"] == "garch11_challenger"
+    assert r["served_model"] == "gjr_vix"
     assert any("out of domain" in x for x in r["fallback_reasons"])
 
 
-def test_stale_data_falls_back(sandbox):
-    _approve(sandbox)
-    cfg = sandbox["cfg"].copy_with(**{"data.quality.max_staleness_bdays": {"daily": 0, "monthly": 70}})
+def test_stale_data_falls_back(legacy):
+    _approve(legacy)
+    cfg = legacy["cfg"].copy_with(**{"data.quality.max_staleness_bdays": {"daily": 0, "monthly": 70}})
     r = ForecastEngine(cfg).forecast(ASOF)
     assert r["data_quality"]["status"] == "FAIL" and r["served_model"] == "garch11_challenger"
 
@@ -57,7 +57,7 @@ def test_stale_data_falls_back(sandbox):
 def test_blocked_model_never_serves_champion(sandbox):
     _approve(sandbox)
     sandbox["reg"].transition(sandbox["model_id"], "BLOCKED", "Ops", "owner", "incident")
-    assert ForecastEngine(sandbox["cfg"]).forecast(ASOF)["served_model"] == "garch11_challenger"
+    assert ForecastEngine(sandbox["cfg"]).forecast(ASOF)["served_model"] == "gjr_vix"
 
 
 def test_tampered_bundle_refuses_to_forecast(sandbox):
@@ -78,9 +78,9 @@ def test_forecasts_are_deterministic_and_logged(sandbox):
     assert eng.pred_log.verify()["ok"] and len(eng.pred_log.records()) == 2
 
 
-def test_served_model_reproduces_validated_numbers(sandbox):
+def test_served_model_reproduces_validated_numbers(legacy):
     """The weights the service loads give exactly the test MSE recorded at validation."""
-    eng = ForecastEngine(sandbox["cfg"])
+    eng = ForecastEngine(legacy["cfg"])
     _, _, f = eng.features(None)
     w = eng.mcfg["model"]["window"]
     pos = np.arange(w - 1, len(f) - 1)
@@ -102,8 +102,8 @@ def test_run_daily_records_outcomes_and_monitors(sandbox):
     assert os.path.exists(os.path.join(cfg.resolve(cfg["governance"]["logs_dir"]), "monitor_latest.json"))
 
 
-def test_replay_moves_model_to_review_on_backtest_failure(sandbox):
-    res = replay(sandbox["cfg"], "2025-01-01")
+def test_replay_moves_model_to_review_on_backtest_failure(legacy):
+    res = replay(legacy["cfg"], "2025-01-01")
     assert res["summary"]["days"] > 400
     assert res["events"] and res["events"][0]["event"] == "moved to REVIEW"
     hist = res["history"]

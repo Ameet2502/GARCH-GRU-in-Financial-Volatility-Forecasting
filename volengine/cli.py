@@ -1,6 +1,7 @@
 """Command line: python -m volengine <command> ...
 
-  train      --owner NAME [--model-id ID]       train and register a bundle (SHADOW)
+  train      --owner NAME [--model-id ID]       train and register a pilot bundle (SHADOW)
+  pilot                                           how the shadow run is going, and what is still missing
   status                                          every model and its status
   approve    MODEL --to ACTIVE|LIMITED --actor NAME --role validator --reason TEXT
   set-status MODEL --to REVIEW|BLOCKED|RETIRED --actor NAME --role ROLE --reason TEXT
@@ -41,8 +42,9 @@ def main(argv: list[str] | None = None) -> int:
         f = sub.add_parser(name); f.add_argument("--asof"); f.add_argument("--portfolio", type=float)
     r = sub.add_parser("replay"); r.add_argument("--start", required=True); r.add_argument("--end")
     r.add_argument("--out", default="reports/replay.csv")
-    rp = sub.add_parser("report"); rp.add_argument("--model-id"); rp.add_argument("--replay-start", default=None)
+    rp = sub.add_parser("report"); rp.add_argument("--model-id")
     sub.add_parser("verify")
+    sub.add_parser("pilot")
     sub.add_parser("update-data")
     s = sub.add_parser("serve"); s.add_argument("--host", default="0.0.0.0"); s.add_argument("--port", type=int, default=8000)
     args = ap.parse_args(argv)
@@ -55,8 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if any(v["status"] in ("FETCH_FAILED", "REVISION_DETECTED") for v in rep.values()) else 0
 
     if args.cmd == "train":
-        from .training import train_bundle
-        _print(train_bundle(cfg, owner=args.owner, model_id=args.model_id))
+        from .hybrid_training import train_hybrid_bundle
+        _print(train_hybrid_bundle(cfg, owner=args.owner, model_id=args.model_id))
         return 0
 
     from .registry import GovernanceError, Registry
@@ -96,6 +98,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ok else 1
 
     from .engine import ForecastEngine
+    if args.cmd == "pilot":
+        from .pilot import pilot_status
+        _print(pilot_status(ForecastEngine(cfg)))
+        return 0
     if args.cmd == "forecast":
         _print(ForecastEngine(cfg).forecast(args.asof, portfolio_value=args.portfolio))
         return 0
@@ -114,23 +120,20 @@ def main(argv: list[str] | None = None) -> int:
         _print({"summary": res["summary"], "events": res["events"], "csv": args.out})
         return 0
     if args.cmd == "report":
-        from .ops import replay
         from .reporting import model_card, validation_report
         eng = ForecastEngine(cfg, model_id=args.model_id)
-        rep = replay(cfg, args.replay_start or cfg["splits"]["test"][0], engine=eng)
         out_dir = cfg.resolve("reports")
         os.makedirs(out_dir, exist_ok=True)
         paths = {}
-        for name, text in (("MODEL_CARD.md", model_card(cfg, eng)), ("VALIDATION_REPORT.md", validation_report(cfg, eng, rep))):
+        for name, text in (("MODEL_CARD.md", model_card(eng)), ("VALIDATION_REPORT.md", validation_report(eng))):
             path = os.path.join(out_dir, name)
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(text)
             paths[name] = path
-        rep["history"].to_csv(os.path.join(out_dir, "replay.csv"))
         from .audit import file_sha256
         reg.gov.append("report", {"model_id": eng.model_id,
                                   "files": {k: file_sha256(v) for k, v in paths.items()}})
-        _print({"written": list(paths.values()), "replay": rep["summary"]})
+        _print({"written": list(paths.values())})
         return 0
     if args.cmd == "serve":
         import uvicorn

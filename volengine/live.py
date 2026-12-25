@@ -20,6 +20,7 @@ import pandas as pd
 from . import __version__
 from .datafeed import update_all
 from .engine import ForecastEngine
+from .pilot import LABELS, pilot_status
 from .risk import coverage_tests
 
 log = logging.getLogger("volengine.live")
@@ -32,21 +33,18 @@ def _round(values, digits: int = 4) -> list:
 
 
 def build_snapshot(engine: ForecastEngine, today: pd.Timestamp | None = None) -> dict:
-    """Latest forecast plus the last 250 completed days, all from the frozen, signed model."""
+    """Latest forecast plus the last 250 completed days, all from the frozen, signed pilot model."""
     forecast = engine.forecast(log=False)
     _, _, f = engine.features()
     pos = np.arange(max(0, len(f) - 1 - HISTORY_DAYS), len(f) - 1)     # days whose outcome is known
     h = engine.forecast_frame(f, pos)
     ret = f["log_return"].to_numpy()[pos + 1]
-    rv = f["rv5"].to_numpy()[pos + 1]
 
     backtest = []
-    for prefix, name in (("champion", "Regime-aware GARCH-GRU"), ("challenger", "GARCH(1,1)")):
-        if f"{prefix}_var_99" not in h:
-            continue
-        for level, p in (("95", 0.05), ("99", 0.01)):
+    for prefix, name in LABELS.items():
+        for level, p in (("95", 0.05), ("975", 0.025), ("99", 0.01)):
             r = coverage_tests(ret < h[f"{prefix}_var_{level}"].to_numpy(), p)
-            backtest.append({"model": name, "level": f"{level}%", "breaches": r.breaches, "expected": round(r.expected, 1),
+            backtest.append({"model": name, "level": {"975": "97.5%"}.get(level, f"{level}%"), "breaches": r.breaches, "expected": round(r.expected, 1),
                              "days": r.n_obs, "kupiec_p": round(r.kupiec_p, 3),
                              "conditional_coverage_p": round(r.conditional_coverage_p, 3),
                              "basel_zone": r.basel_zone if level == "99" else None, "passed": bool(r.passed)})
@@ -61,20 +59,18 @@ def build_snapshot(engine: ForecastEngine, today: pd.Timestamp | None = None) ->
         "data_age_bdays": age,
         "data_stale": age > STALE_AFTER_BDAYS,
         "forecast": {k: forecast[k] for k in ("asof", "status", "served_model", "policy", "fallback_reasons", "sigma_pct",
-                                              "risk_pct", "regime", "champion", "challenger", "model_id")},
+                                              "risk_pct", "regime", "champion", "challenger", "backstop",
+                                              "neural_correction", "model_id")},
         "checks": [{"name": c["name"], "status": c["status"], "detail": c["detail"]}
                    for c in forecast["data_quality"]["checks"] + forecast["out_of_domain"]],
         "history": {
             "date": [str(d.date()) for d in f.index[pos + 1]],          # the day the forecast was for
-            "return": _round(ret, 3), "realized_vol": _round(rv, 3),
-            "champion_sigma": _round(h.get("champion_sigma", pd.Series(np.nan, h.index)), 3),
-            "garch_sigma": _round(h["challenger_sigma"], 3),
-            "champion_var_99": _round(h.get("champion_var_99", pd.Series(np.nan, h.index)), 3),
-            "garch_var_99": _round(h["challenger_var_99"], 3),
-            "p_stress": _round(h["p_stress"], 3),
+            "return": _round(ret, 3), "move": _round(np.abs(ret), 3),
+            **{f"{w}_{k}": _round(h[f"{w}_{k}"], 3) for w in ("champion", "challenger") for k in ("sigma", "var_99")},
         },
         "backtest": backtest,
-        "accuracy": {"test_mse": man["headline"]["test_mse"], "test_period": "2 Jan 2025 to 8 Sep 2026"},
+        "pilot": pilot_status(engine, f),
+        "contest": {p: man["headline"]["scores"][p] for p in ("selection", "confirmation", "reused_test")},
         "model": {"owner": man["owner"], "bundle_hash": man["bundle_hash"], "created_at": man["created_at"],
                   "validation_passed": man["validation"]["passed"]},
     }
