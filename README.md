@@ -1,9 +1,36 @@
-> **Production release v1.1.1.** This folder now also contains `volengine/`, a
-> production layer (point-in-time data, signed model registry, approval
-> workflow, monitoring, public web page, REST API, Docker, 77 tests). Read
-> [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) first, then
-> `reports/VALIDATION_REPORT.md` and `reports/MODEL_CARD.md`. The text below
-> describes the original research replication.
+# One-day VaR and Expected Shortfall engine for the S&P 500
+
+Live page: https://ameet-volatility-var.onrender.com
+
+A risk engine built the way a bank would need it: point-in-time data, models compared under rules written in advance, a locked model bundle, an approval workflow the author cannot bypass, daily monitoring and an audit trail.
+
+| Read this | For |
+|---|---|
+| [BANK_PILOT.md](BANK_PILOT.md) | how a bank would run the pilot, what is ready and what is missing |
+| [reports/VALIDATION_REPORT.md](reports/VALIDATION_REPORT.md) | test results and weak points |
+| [reports/MODEL_CARD.md](reports/MODEL_CARD.md) | what the model is and its limits |
+| [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) | how to run it |
+| [research/model_selection/](research/model_selection/PROTOCOL.md) | the contest: rules, code, results |
+
+## Which model, and why
+
+Eleven models forecast each next day from 2014 to September 2026. The score judges VaR and Expected Shortfall together (FZ0 loss, lower is better).
+
+| Model | 2014 to 2022 (choice) | 2023 to 2024 (check) | 2025 to Sep 2026 |
+|---|---|---|---|
+| GJR-GARCH + VIX + neural correction (shadow) | 0.869 | 0.791 | 0.930 |
+| **GJR-GARCH + VIX (official number)** | 0.908 | 0.772 | 0.958 |
+| HAR + VIX | 0.911 | 0.716 | 0.962 |
+| GARCH(1,1) | 1.010 | 0.827 | 1.100 |
+| Historical simulation | 1.348 | 1.014 | 1.272 |
+
+Adding the VIX gives most of the gain. The neural correction won the choice period, but not the check period, so it runs in shadow until it proves itself on new days.
+
+> **Correction, 25 December 2026.** Earlier versions said the GARCH-GRU had about half the error of GARCH(1,1). That was misleading: its target was the 5-day volatility ending tomorrow, and four of those five days are already known today. A formula with no AI does better on that target, and plain GARCH(1,1) was better at tomorrow's risk. That model is retired. Run `python research/model_selection/old_claim_check.py` to see it.
+
+---
+
+The rest of this page describes the original research replication.
 
 # GARCH-GRU: Implementation of Wei, Yang & Cui (2025)
 

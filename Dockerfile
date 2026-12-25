@@ -1,5 +1,5 @@
 # Regime-Aware Volatility & VaR Engine: web page + API.
-# Serving only: the model runs in NumPy, so the container needs about 150 MB of
+# Serving only: the model runs in NumPy, so the container needs about 200 MB of
 # memory. To train, use requirements.txt on a normal machine (PRODUCTION_GUIDE.md).
 FROM python:3.13-slim
 
